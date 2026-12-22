@@ -37,8 +37,8 @@ DHAN_MAP_FILE = os.path.join(BASE_DIR, "dhan_nse_map.csv")
 
 VOICE_HI = "hi-IN-SwaraNeural"
 VOICE_EN = "en-IN-NeerjaNeural"
-RETENTION_DAYS = 7
-MAX_PREGEN_AUDIO = 20 if os.environ.get("GITHUB_ACTIONS") == "true" else 10
+RETENTION_DAYS = 2
+MAX_PREGEN_AUDIO = 10 if os.environ.get("GITHUB_ACTIONS") == "true" else 8
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -95,6 +95,16 @@ RSS_FEEDS: List[Tuple[str, str, str]] = [
         "Commodities Major News",
         "https://news.google.com/rss/search?q=(%22gold+price%22+OR+%22silver+price%22+OR+%22Brent+crude%22+OR+%22crude+oil%22+OR+%22copper+price%22+OR+OPEC)+(surge+OR+crash+OR+rally+OR+fall+OR+record+OR+India+OR+MCX)+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
         "COMMODITY_QUERY",
+    ),
+    (
+        "Indian Indices News",
+        "https://news.google.com/rss/search?q=(%22Nifty+50%22+OR+%22Bank+Nifty%22+OR+Sensex+OR+FinNifty+OR+%22India+VIX%22+OR+%22Nifty+Midcap%22)+(surge+OR+crash+OR+rally+OR+fall+OR+expiry+OR+outlook+OR+levels+OR+support+OR+resistance+OR+record)+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDEX_QUERY",
+    ),
+    (
+        "F&O Stocks / Breakout Setups",
+        "https://news.google.com/rss/search?q=(%22F%26O%22+OR+%22open+interest%22+OR+%22short+covering%22+OR+%22long+buildup%22+OR+breakout+OR+%22F%26O+ban%22)+NSE+stock+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "FNO_QUERY",
     ),
 ]
 
@@ -325,6 +335,38 @@ def classify_item(title: str, summary: str, feed_tag: str) -> Tuple[str, bool, L
         urgent = any(k in combined for k in ("crash", "plunge", "surge", "record", "opec"))
         return "COMMODITY", urgent, tags
 
+    if feed_tag == "INDEX_QUERY":
+        tags = ["INDEX"]
+        if "bank nifty" in combined or "banknifty" in combined:
+            tags.append("BANKNIFTY")
+        if "nifty 50" in combined or ("nifty" in combined and "bank nifty" not in combined):
+            tags.append("NIFTY")
+        if "sensex" in combined:
+            tags.append("SENSEX")
+        if "finnifty" in combined or "fin nifty" in combined:
+            tags.append("FINNIFTY")
+        if "india vix" in combined or "vix" in combined:
+            tags.append("INDIA VIX")
+        if "midcap" in combined:
+            tags.append("MIDCAP")
+        urgent = any(k in combined for k in ("crash", "plunge", "surge", "record", "expiry", "all-time high"))
+        return "INDEX", urgent, tags
+
+    if feed_tag == "FNO_QUERY":
+        tags = ["F&O"]
+        if "long buildup" in combined or "long build" in combined:
+            tags.append("LONG BUILDUP")
+        if "short covering" in combined:
+            tags.append("SHORT COVERING")
+        if "breakout" in combined:
+            tags.append("BREAKOUT")
+        if "open interest" in combined or "oi " in combined:
+            tags.append("OI ALERT")
+        if "f&o ban" in combined or "ban list" in combined:
+            tags.append("F&O BAN")
+        urgent = any(k in combined for k in ("short covering", "long buildup", "breakout", "f&o ban", "surge"))
+        return "FNO", urgent, tags
+
     ca_hits = _matches_any(combined, CORP_ACTION_KW)
     # Exclude retrospective summary articles ("674 companies delisted in 5 years") from urgent CA alerts
     if ca_hits and re.search(r"\b(last|past)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(year|month)|companies delisted|\d+\s+companies\s+in\s+(last\s+)?\w+\s+years|historical", combined):
@@ -388,7 +430,7 @@ def fetch_single_feed(feed_name: str, url: str, feed_tag: str) -> List[dict]:
         nodes = root.findall(".//item")
         if not nodes:
             nodes = root.findall(".//{http://www.w3.org/2005/Atom}entry")
-        max_nodes = 10 if feed_tag in ("CRYPTO_QUERY", "COMMODITY_QUERY") else 25
+        max_nodes = 10 if feed_tag in ("CRYPTO_QUERY", "COMMODITY_QUERY", "INDEX_QUERY", "FNO_QUERY") else 25
         for node in nodes[:max_nodes]:
             title = clean_text(
                 node.findtext("title")
@@ -915,6 +957,8 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
   .card.cat-MACRO { border-left-color:var(--accent); }
   .card.cat-CRYPTO { border-left-color:#a855f7; background:#120f1f; }
   .card.cat-COMMODITY { border-left-color:#eab308; background:#17150c; }
+  .card.cat-INDEX { border-left-color:#06b6d4; background:#0b1a20; }
+  .card.cat-FNO { border-left-color:#f97316; background:#1c120b; }
   .card.heard { opacity:.52; }
   .card.playing { border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8; opacity:1 !important; background:#11223d; }
   .chk { width:18px; height:18px; margin-top:3px; cursor:pointer; accent-color:#38bdf8; flex-shrink:0; }
@@ -927,6 +971,8 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
   .b-MACRO { background:rgba(56,189,248,.16); color:#7dd3fc; border:1px solid #38bdf8; }
   .b-CRYPTO { background:rgba(168,85,247,.20); color:#e9d5ff; border:1px solid #a855f7; }
   .b-COMMODITY { background:rgba(234,179,8,.20); color:#fef08a; border:1px solid #eab308; }
+  .b-INDEX { background:rgba(6,182,212,.20); color:#a5f3fc; border:1px solid #06b6d4; }
+  .b-FNO { background:rgba(249,115,22,.20); color:#fed7aa; border:1px solid #f97316; }
   .b-sym { background:#1e1b4b; color:#c7d2fe; border:1px solid #4f46e5; }
   .b-urgent { background:#dc2626; color:#fff; }
   .b-heard { background:#1e293b; color:#94a3b8; }
@@ -976,6 +1022,8 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
     <button class="btn btn-pos" onclick="playMode('POSITIVE')">🟢 Positive</button>
     <button class="btn" style="border-color:#a855f7;color:#e9d5ff" onclick="playMode('CRYPTO')">₿ Crypto</button>
     <button class="btn" style="border-color:#eab308;color:#fef08a" onclick="playMode('COMMODITY')">🟡 Commodities</button>
+    <button class="btn" style="border-color:#06b6d4;color:#a5f3fc" onclick="playMode('INDEX')">📈 Index</button>
+    <button class="btn" style="border-color:#f97316;color:#fed7aa" onclick="playMode('FNO')">🔥 F&O Setups</button>
     <button class="btn" onclick="playPrev()">⏮ Prev</button>
     <button class="btn" onclick="repeatCurrent()">🔁 Repeat</button>
     <button class="btn" onclick="togglePause()" id="pauseBtn">⏸ Pause</button>
@@ -1000,6 +1048,8 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
     <div class="kpi" id="kpi-MACRO" onclick="setCat('MACRO')"><div class="kpi-t">⚪ Global / Macro</div><div class="kpi-n" id="kn-MAC" style="color:#38bdf8">0</div></div>
     <div class="kpi" id="kpi-COMMODITY" onclick="setCat('COMMODITY')"><div class="kpi-t">🟡 Commodities (अलग)</div><div class="kpi-n" id="kn-COM" style="color:#facc15">0</div></div>
     <div class="kpi" id="kpi-CRYPTO" onclick="setCat('CRYPTO')"><div class="kpi-t">₿ Crypto Major (अलग)</div><div class="kpi-n" id="kn-CRY" style="color:#c084fc">0</div></div>
+    <div class="kpi" id="kpi-INDEX" onclick="setCat('INDEX')"><div class="kpi-t">📈 Index (Nifty/BN)</div><div class="kpi-n" id="kn-IDX" style="color:#22d3ee">0</div></div>
+    <div class="kpi" id="kpi-FNO" onclick="setCat('FNO')"><div class="kpi-t">🔥 F&O Setups</div><div class="kpi-n" id="kn-FNO" style="color:#fb923c">0</div></div>
     <div class="kpi" id="kpi-UNHEARD" onclick="toggleUnheardOnly()"><div class="kpi-t">🆕 अनसुनी (Unheard)</div><div class="kpi-n" id="kn-UNH" style="color:#e879f9">0</div></div>
   </div>
 
@@ -1101,7 +1151,7 @@ function setCat(c, fromPlayMode=false) {
     document.getElementById('unhBtn').classList.remove('active');
     document.getElementById('kpi-UNHEARD').classList.remove('active');
   }
-  ['ALL','STOCKS','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO'].forEach(k => {
+  ['ALL','STOCKS','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO','INDEX','FNO'].forEach(k => {
     const el = document.getElementById('kpi-'+k);
     if (el) el.classList.toggle('active', k === c);
   });
@@ -1119,7 +1169,7 @@ function pickStock(sym) {
   activeStock = (activeStock === sym) ? '' : sym;
   if (activeStock && activeCat === 'ALL') {
     activeCat = 'STOCKS';
-    ['ALL','STOCKS','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO'].forEach(k => {
+    ['ALL','STOCKS','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO','INDEX','FNO'].forEach(k => {
       const el = document.getElementById('kpi-'+k);
       if (el) el.classList.toggle('active', k === 'STOCKS');
     });
@@ -1200,6 +1250,8 @@ function cardHtml(r, idPrefix='card-') {
                    r.category === 'NEGATIVE' ? '🔴 NEGATIVE' :
                    r.category === 'POSITIVE' ? '🟢 POSITIVE' :
                    r.category === 'CRYPTO' ? '₿ CRYPTO' :
+                   r.category === 'INDEX' ? '📈 INDEX' :
+                   r.category === 'FNO' ? '🔥 F&O' :
                    r.category === 'COMMODITY' ? '🟡 COMMODITY' : '⚪ MACRO';
   const tags = (r.tags||[]).map(t => `<span class="badge b-tag">${esc(t)}</span>`).join('');
   const symB = r.symbol ? `<span class="badge b-sym">${esc(r.symbol)}</span>` : '';
@@ -1255,6 +1307,8 @@ function render() {
   document.getElementById('kn-MAC').textContent = base.filter(r=>r.category==='MACRO').length;
   document.getElementById('kn-COM').textContent = base.filter(r=>r.category==='COMMODITY').length;
   document.getElementById('kn-CRY').textContent = base.filter(r=>r.category==='CRYPTO').length;
+  document.getElementById('kn-IDX').textContent = base.filter(r=>r.category==='INDEX').length;
+  document.getElementById('kn-FNO').textContent = base.filter(r=>r.category==='FNO').length;
   document.getElementById('kn-UNH').textContent = stockBase.filter(r=>!heard.has(r.id)).length;
 
   // Render Stock Ticker Chips bar (click any stock to view ONLY its Good/Bad/CA news)
