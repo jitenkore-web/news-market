@@ -63,7 +63,17 @@ RSS_FEEDS: List[Tuple[str, str, str]] = [
     ),
     (
         "Stock Deals / Orders / Disputes",
-        "https://news.google.com/rss/search?q=(%22order+win%22+OR+%22bags+order%22+OR+%22contract+worth%22+OR+acquisition+OR+dispute+OR+lawsuit+OR+%22SEBI+penalty%22+OR+%22tax+notice%22)+NSE+OR+BSE+stock+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+        "https://news.google.com/rss/search?q=(%22order+win%22+OR+%22bags+order%22+OR+%22contract+worth%22+OR+acquisition+OR+dispute+OR+lawsuit+OR+%22SEBI+penalty%22+OR+%22tax+notice%22)+NSE+OR+BSE+stock+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+    ),
+    (
+        "NSE Stocks Breaking (Good/Bad)",
+        "https://news.google.com/rss/search?q=(RVNL+OR+IRCON+OR+IRCTC+OR+HAL+OR+BEL+OR+BHEL+OR+%22HDFC+Bank%22+OR+%22ICICI+Bank%22+OR+SBI+OR+Reliance+OR+Infosys+OR+TCS+OR+Adani+OR+Suzlon+OR+IREDA)+share+price+news+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+    ),
+    (
+        "NSE Stock Movers Today",
+        "https://news.google.com/rss/search?q=(NSE+OR+BSE)+(shares+fall+OR+shares+jump+OR+shares+surge+OR+shares+plunge+OR+shares+slip+OR+target+price)+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
         "INDIA",
     ),
     (
@@ -149,6 +159,26 @@ COMPANY_ALIASES: List[Tuple[str, str]] = [
     ("indigo", "INDIGO"), ("vedanta", "VEDL"), ("vodafone idea", "IDEA"), ("yes bank", "YESBANK"),
     ("punjab national bank", "PNB"), ("bank of baroda", "BANKBARODA"), ("canara bank", "CANBK"),
     ("trent", "TRENT"), ("dmart", "DMART"), ("avenue supermarts", "DMART"),
+    ("rail vikas nigam", "RVNL"), ("rail vikas", "RVNL"), ("rvnl", "RVNL"),
+    ("ircon international", "IRCON"), ("ircon", "IRCON"), ("irctc", "IRCTC"), ("irfc", "IRFC"),
+    ("nbcc", "NBCC"), ("hudco", "HUDCO"), ("ireda", "IREDA"), ("suzlon", "SUZLON"),
+    ("mazagon dock", "MAZDOCK"), ("mazdock", "MAZDOCK"), ("cochin shipyard", "COCHINSHIP"),
+    ("garden reach", "GRSE"), ("grse", "GRSE"), ("beml", "BEML"), ("titagarh", "TITAGARH"),
+    ("jupiter wagons", "JWL"), ("power finance", "PFC"), ("pfc ", "PFC"),
+    ("rec ltd", "RECLTD"), ("rural electrification", "RECLTD"), ("nhpc", "NHPC"), ("sjvn", "SJVN"),
+    ("tata power", "TATAPOWER"), ("tata elxsi", "TATAELXSI"), ("kpit", "KPITTECH"),
+    ("dlf ", "DLF"), ("godrej properties", "GODREJPROP"), ("swiggy", "SWIGGY"), ("nykaa", "NYKAA"),
+    ("polycab", "POLYCAB"), ("dixon", "DIXON"), ("persistent", "PERSISTENT"), ("coforge", "COFORGE"),
+    ("apollo hospital", "APOLLOHOSP"), ("federal bank", "FEDERALBNK"), ("idfc first", "IDFCFIRSTB"),
+    ("au small finance", "AUBANK"), ("bandhan bank", "BANDHANBNK"), ("cholamandalam", "CHOLAFIN"),
+    ("bajaj auto", "BAJAJ-AUTO"), ("eicher motors", "EICHERMOT"), ("hero motocorp", "HEROMOTOCO"),
+    ("motherson", "MOTHERSON"), ("siemens", "SIEMENS"), ("abb india", "ABB"), ("cg power", "CGPOWER"),
+    ("indian oil", "IOC"), ("bpcl", "BPCL"), ("hpcl", "HPCL"), ("gail ", "GAIL"),
+    ("sail ", "SAIL"), ("nmdc", "NMDC"), ("jindal steel", "JINDALSTEL"), ("voltas", "VOLTAS"),
+    ("havells", "HAVELLS"), ("pidilite", "PIDILITIND"), ("muthoot finance", "MUTHOOTFIN"),
+    ("hdfc life", "HDFCLIFE"), ("sbi life", "SBILIFE"), ("icici prudential", "ICICIPRULI"),
+    ("lic ", "LICI"), ("cdsl", "CDSL"), ("bse ltd", "BSE"), ("mcx ", "MCX"),
+    ("angel one", "ANGELONE"), ("ptc industries", "PTCIL"),
 ]
 
 
@@ -201,11 +231,11 @@ def detect_stock(text: str, sym_map: Dict[str, str], name_index: List[Tuple[str,
     for alias, sym in COMPANY_ALIASES:
         if alias in low:
             return sym
-    for cname, sym in name_index[:600]:
+    for cname, sym in name_index:
         if len(cname) >= 8 and cname in low:
             return sym
-    # Exact NSE uppercase ticker token check (4+ chars to avoid noise like "AND", "FOR", "ALL")
-    for tok in re.findall(r"\b[A-Z]{4,12}\b", text):
+    # Exact NSE uppercase ticker token check (3+ chars for known tickers like HAL/BEL/TCS/SBI/ITC/DLF)
+    for tok in re.findall(r"\b[A-Z]{3,12}\b", text):
         if tok in sym_map and tok not in {
             "NEWS", "DATA", "WEEK", "YEAR", "LIVE", "MARKETS", "STOCK", "STOCKS",
             "INDIA", "INDIAN", "HIGH", "LOWS", "OPEN", "CLOSE", "BANK", "GOLD",
@@ -213,6 +243,10 @@ def detect_stock(text: str, sym_map: Dict[str, str], name_index: List[Tuple[str,
             "FUNDS", "SEBI", "SHARE", "SHARES", "MORE", "HERE", "FROM", "WITH",
             "OVER", "DOWN", "JUMP", "FALL", "GAIN", "LOSS", "DEAL", "PLAN",
             "BEST", "TOP", "CASH", "HOME", "TECH", "AUTO", "POWER", "GLOBAL",
+            "AND", "THE", "FOR", "NOT", "BUT", "ALL", "NEW", "OLD", "OUT", "GET",
+            "HAS", "HOW", "WHY", "WHO", "NOW", "MAY", "CAN", "SET", "HIT", "BUY",
+            "SELL", "YES", "IPO", "ETF", "USD", "INR", "RBI", "FED", "GDP", "CPI",
+            "PCE", "FII", "DII", "NSE", "BSE", "MCX", "PSU", "OIL", "GAS", "BIG",
         }:
             return tok
     return ""
@@ -833,6 +867,7 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
       <span id="npText">सुनने के लिए किसी भी प्ले बटन को दबाएँ — जो खबर सुनी जाएगी, वह अपने आप Heard मार्क होकर अगली बार रिपीट नहीं होगी।</span>
     </div>
     <button class="btn btn-play" onclick="playMode('ALL')">▶ All News (लगातार)</button>
+    <button class="btn" style="border-color:#6366f1;color:#c7d2fe" onclick="playMode('STOCKS')">📊 Stocks (NSE)</button>
     <button class="btn" onclick="playMode('UNHEARD')">🆕 सिर्फ अनसुनी</button>
     <button class="btn" onclick="playMode('TICKED')">☑ चुनी हुई</button>
     <button class="btn btn-corp" onclick="playMode('CORPORATE_ACTION')">⚠ Corp Actions</button>
@@ -857,6 +892,7 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
 
   <div class="kpis">
     <div class="kpi active" id="kpi-ALL" onclick="setCat('ALL')"><div class="kpi-t">सभी खबरें</div><div class="kpi-n" id="kn-ALL">0</div></div>
+    <div class="kpi" id="kpi-STOCKS" onclick="setCat('STOCKS')"><div class="kpi-t">📊 Stocks Only (NSE)</div><div class="kpi-n" id="kn-STK" style="color:#a5b4fc">0</div></div>
     <div class="kpi" id="kpi-CORPORATE_ACTION" onclick="setCat('CORPORATE_ACTION')"><div class="kpi-t">⚠ Split / Demerger / CA</div><div class="kpi-n" id="kn-CORP" style="color:#fbbf24">0</div></div>
     <div class="kpi" id="kpi-NEGATIVE" onclick="setCat('NEGATIVE')"><div class="kpi-t">🔴 Negative / Dispute</div><div class="kpi-n" id="kn-NEG" style="color:#f87171">0</div></div>
     <div class="kpi" id="kpi-POSITIVE" onclick="setCat('POSITIVE')"><div class="kpi-t">🟢 Positive / Orders</div><div class="kpi-n" id="kn-POS" style="color:#4ade80">0</div></div>
@@ -882,6 +918,8 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
     <button class="btn" onclick="resetHeard()">↺ Heard रीसेट</button>
     <input type="search" id="searchBox" placeholder="Stock / Trump / Split खोजें..." oninput="render()" style="min-width:210px;margin-left:auto" />
   </div>
+
+  <div id="stockChipsBar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-radius:11px;margin-bottom:10px;border:1px solid #312e81;background:#0e1227"></div>
 
   <div id="urgentBox" class="alert-box" style="display:none">
     <h2>⚠ तुरंत ध्यान दें — Urgent Corporate Action / बड़ी Negative / Trump-Global अलर्ट</h2>
@@ -918,6 +956,7 @@ let ticked = new Set();
 ROWS.forEach(r => { if (!heard.has(r.id)) ticked.add(r.id); });
 
 let activeCat = 'ALL';
+let activeStock = '';
 let activeTime = 'SESSION';
 let unheardOnly = false;
 let queue = [];
@@ -951,14 +990,15 @@ function saveHeard() {
 function setCat(c, fromPlayMode=false) {
   const catChanged = (activeCat !== c);
   activeCat = c;
-  // When opening a dedicated section (Negative, Positive, Corp Action, Crypto, Commodity),
+  if (catChanged) activeStock = '';
+  // When opening a dedicated section (Stocks, Negative, Positive, Corp Action, Crypto, Commodity),
   // show the COMPLETE section list so no items are hidden by 'unheardOnly'.
   if (c !== 'ALL' && unheardOnly) {
     unheardOnly = false;
     document.getElementById('unhBtn').classList.remove('active');
     document.getElementById('kpi-UNHEARD').classList.remove('active');
   }
-  ['ALL','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO'].forEach(k => {
+  ['ALL','STOCKS','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO'].forEach(k => {
     const el = document.getElementById('kpi-'+k);
     if (el) el.classList.toggle('active', k === c);
   });
@@ -971,6 +1011,17 @@ function setCat(c, fromPlayMode=false) {
     const sb = document.getElementById('sectionBanner');
     if (sb) sb.scrollIntoView({behavior:'smooth', block:'start'});
   }
+}
+function pickStock(sym) {
+  activeStock = (activeStock === sym) ? '' : sym;
+  if (activeStock && activeCat === 'ALL') {
+    activeCat = 'STOCKS';
+    ['ALL','STOCKS','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO'].forEach(k => {
+      const el = document.getElementById('kpi-'+k);
+      if (el) el.classList.toggle('active', k === 'STOCKS');
+    });
+  }
+  render();
 }
 function setTime(t) {
   activeTime = t;
@@ -1022,10 +1073,13 @@ function getFiltered(ignoreCat=false) {
       if (activeCat === 'ALL') {
         // Keep Crypto & Commodities in their own separate tabs so they never disturb stock news
         if (r.category === 'CRYPTO' || r.category === 'COMMODITY') return false;
+      } else if (activeCat === 'STOCKS') {
+        if (!r.symbol || r.category === 'CRYPTO' || r.category === 'COMMODITY') return false;
       } else if (r.category !== activeCat) {
         return false;
       }
     }
+    if (!ignoreCat && activeStock && r.symbol !== activeStock) return false;
     if (unheardOnly && heard.has(r.id)) return false;
     if (q) {
       const hay = `${r.title_en} ${r.title_hi} ${r.summary_hi} ${r.symbol} ${(r.tags||[]).join(' ')} ${r.source}`.toLowerCase();
@@ -1088,7 +1142,9 @@ function updateCardStates() {
 function render() {
   const base = getFiltered(true);
   const stockBase = base.filter(r => r.category !== 'CRYPTO' && r.category !== 'COMMODITY');
+  const namedStocks = stockBase.filter(r => r.symbol);
   document.getElementById('kn-ALL').textContent = stockBase.length;
+  document.getElementById('kn-STK').textContent = namedStocks.length;
   document.getElementById('kn-CORP').textContent = base.filter(r=>r.category==='CORPORATE_ACTION').length;
   document.getElementById('kn-NEG').textContent = base.filter(r=>r.category==='NEGATIVE').length;
   document.getElementById('kn-POS').textContent = base.filter(r=>r.category==='POSITIVE').length;
@@ -1096,6 +1152,31 @@ function render() {
   document.getElementById('kn-COM').textContent = base.filter(r=>r.category==='COMMODITY').length;
   document.getElementById('kn-CRY').textContent = base.filter(r=>r.category==='CRYPTO').length;
   document.getElementById('kn-UNH').textContent = stockBase.filter(r=>!heard.has(r.id)).length;
+
+  // Render Stock Ticker Chips bar (click any stock to view ONLY its Good/Bad/CA news)
+  const chipsBar = document.getElementById('stockChipsBar');
+  if (namedStocks.length && (activeCat === 'STOCKS' || activeCat === 'ALL')) {
+    const bySym = {};
+    namedStocks.forEach(r => {
+      if (!bySym[r.symbol]) bySym[r.symbol] = {sym: r.symbol, neg: 0, pos: 0, ca: 0, tot: 0};
+      bySym[r.symbol].tot++;
+      if (r.category === 'NEGATIVE') bySym[r.symbol].neg++;
+      if (r.category === 'POSITIVE') bySym[r.symbol].pos++;
+      if (r.category === 'CORPORATE_ACTION') bySym[r.symbol].ca++;
+    });
+    const sortedSyms = Object.values(bySym).sort((a,b) => (b.neg*3 + b.ca*2 + b.tot) - (a.neg*3 + a.ca*2 + a.tot));
+    const chipsHtml = sortedSyms.slice(0, 35).map(s => {
+      const dot = s.neg > 0 ? '🔴' : (s.ca > 0 ? '⚠' : (s.pos > 0 ? '🟢' : '⚪'));
+      const bdr = s.neg > 0 ? '#ef4444' : (s.ca > 0 ? '#f59e0b' : (s.pos > 0 ? '#22c55e' : '#334155'));
+      const act = activeStock === s.sym ? 'background:#312e81;color:#fff;' : '';
+      return `<button class="btn" style="padding:4px 9px;font-size:11px;border-color:${bdr};${act}" onclick="pickStock('${esc(s.sym)}')">${dot} ${esc(s.sym)} (${s.tot})</button>`;
+    }).join('');
+    const clearBtn = activeStock ? `<button class="btn" style="padding:4px 9px;font-size:11px;background:#334155" onclick="pickStock('${esc(activeStock)}')">✕ Clear</button>` : '';
+    chipsBar.style.display = 'flex';
+    chipsBar.innerHTML = `<span style="font-size:11px;font-weight:800;color:#a5b4fc;margin-right:4px">📊 आज की स्टॉक न्यूज़:</span>${chipsHtml}${clearBtn}`;
+  } else {
+    chipsBar.style.display = 'none';
+  }
 
   const urgentItems = base.filter(r => (r.category === 'CORPORATE_ACTION' || (r.category === 'NEGATIVE' && r.is_urgent)) && !heard.has(r.id)).slice(0, 6);
   const uBox = document.getElementById('urgentBox');
@@ -1111,6 +1192,7 @@ function render() {
   const sbt = document.getElementById('sectionBannerText');
   if (activeCat !== 'ALL') {
     const names = {
+      STOCKS: activeStock ? `📊 ${activeStock} स्टॉक न्यूज़` : '📊 NSE STOCKS (Good / Bad / Corp Action) सेक्शन',
       NEGATIVE: '🔴 NEGATIVE / DISPUTE सेक्शन',
       POSITIVE: '🟢 POSITIVE / ORDERS सेक्शन',
       CORPORATE_ACTION: '⚠ CORPORATE ACTIONS (Split / Demerger / Bonus) सेक्शन',
@@ -1119,7 +1201,7 @@ function render() {
       CRYPTO: '₿ CRYPTO MAJOR सेक्शन',
     };
     const colors = {
-      NEGATIVE: '#ef4444', POSITIVE: '#22c55e', CORPORATE_ACTION: '#f59e0b',
+      STOCKS: '#6366f1', NEGATIVE: '#ef4444', POSITIVE: '#22c55e', CORPORATE_ACTION: '#f59e0b',
       MACRO: '#38bdf8', COMMODITY: '#eab308', CRYPTO: '#a855f7',
     };
     sb.style.display = 'flex';
@@ -1218,6 +1300,11 @@ function playMode(mode) {
   if (mode === 'ALL') {
     const base = getFiltered(false);
     items = base.length ? base : timeList.filter(r => r.category !== 'CRYPTO' && r.category !== 'COMMODITY');
+  } else if (mode === 'STOCKS') {
+    setCat('STOCKS', true);
+    const stkList = timeList.filter(r => r.symbol && r.category !== 'CRYPTO' && r.category !== 'COMMODITY');
+    const stkUnheard = stkList.filter(r => !heard.has(r.id));
+    items = stkUnheard.length ? stkUnheard : stkList;
   } else if (mode === 'UNHEARD') {
     items = timeList.filter(r => r.category !== 'CRYPTO' && r.category !== 'COMMODITY' && !heard.has(r.id));
   } else if (mode === 'TICKED') {
@@ -1523,6 +1610,18 @@ def run_news_update(pregen_audio: bool = True, notify_urgent: bool = False) -> d
                 except OSError:
                     pass
             store[it["id"]] = it
+
+    # Re-tag stock symbols on existing stored items whenever new aliases/map are added
+    for v in store.values():
+        if v.get("category") in ("CRYPTO", "COMMODITY"):
+            continue
+        new_sym = detect_stock(f"{v.get('title_en', '')} {v.get('summary_en', '')}", sym_map, name_index)
+        if new_sym and not v.get("symbol"):
+            v["symbol"] = new_sym
+            v["dhan_url"] = f"https://tv.dhan.co/?symbol={quote(sym_map[new_sym], safe='')}" if new_sym in sym_map else ""
+            v["tv_url"] = f"https://www.tradingview.com/chart/?symbol={quote(f'NSE:{new_sym}', safe='')}"
+            v["speech_hi"] = build_speech_script(v)
+            v["speech_en"] = build_speech_script_en(v)
 
     save_store(store)
 
