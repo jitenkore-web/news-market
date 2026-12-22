@@ -326,6 +326,9 @@ def classify_item(title: str, summary: str, feed_tag: str) -> Tuple[str, bool, L
         return "COMMODITY", urgent, tags
 
     ca_hits = _matches_any(combined, CORP_ACTION_KW)
+    # Exclude retrospective summary articles ("674 companies delisted in 5 years") from urgent CA alerts
+    if ca_hits and re.search(r"\b(last|past)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(year|month)|companies delisted|\d+\s+companies\s+in\s+(last\s+)?\w+\s+years|historical", combined):
+        ca_hits = []
     neg_hits = _matches_any(combined, NEGATIVE_KW)
     pos_hits = _matches_any(combined, POSITIVE_KW)
     leader_hits = _matches_any(combined, GLOBAL_LEADER_KW)
@@ -571,12 +574,107 @@ def translate_batch_to_hindi(texts: List[str]) -> List[str]:
     return out
 
 
+def build_conclusion(item: dict) -> Tuple[str, str]:
+    """Returns (conclusion_hi, conclusion_en) explaining typical market impact (rule-based, non-advisory)."""
+    cat = item.get("category", "MACRO")
+    combined = f"{item.get('title_en', '')} {item.get('summary_en', '')}".lower()
+
+    if cat == "CORPORATE_ACTION":
+        if "buyback" in combined or "buy-back" in combined or "buy back" in combined:
+            return (
+                "निष्कर्ष: शेयर बायबैक आमतौर पर पॉज़िटिव माना जाता है — शेयर में सपोर्ट या हल्की तेज़ी आ सकती है। बायबैक प्राइस और रिकॉर्ड डेट ज़रूर देखें।",
+                "Conclusion: Buybacks are usually positive and may support the stock price. Check the buyback price and record date.",
+            )
+        if "demerger" in combined or "demerged" in combined or "spin-off" in combined or "spinoff" in combined:
+            return (
+                "निष्कर्ष: डीमर्जर में बड़ी हलचल हो सकती है — नई कंपनी का वैल्यूएशन और रिकॉर्ड डेट ध्यान से जाँचें, लिस्टिंग पर बड़ा गैप संभव है।",
+                "Conclusion: Demergers can cause sharp moves. Check the valuation and record date carefully, as listing gaps are common.",
+            )
+        if "stock split" in combined or "share split" in combined or "sub-division" in combined or "split" in combined:
+            return (
+                "निष्कर्ष: स्टॉक स्प्लिट कंपनी की कुल वैल्यू नहीं बदलता, पर शेयर सस्ता दिखने से लिक्विडिटी बढ़ती है। रिकॉर्ड डेट के बाद भाव अनुपात में एडजस्ट होगा।",
+                "Conclusion: A stock split does not change total value, though liquidity often rises. Price adjusts proportionally after the record date.",
+            )
+        if "bonus" in combined:
+            return (
+                "निष्कर्ष: बोनस इश्यू आमतौर पर पॉज़िटिव सेंटिमेंट लाता है और तेज़ी संभव है, पर रिकॉर्ड डेट के बाद शेयर का भाव अनुपात में कम होकर एडजस्ट होगा।",
+                "Conclusion: Bonus issues usually lift sentiment, though the share price adjusts proportionally after the record date.",
+            )
+        if "rights issue" in combined:
+            return (
+                "निष्कर्ष: राइट्स इश्यू शॉर्ट टर्म में हल्का नेगेटिव या दबाव वाला हो सकता है क्योंकि शेयरों की संख्या बढ़ती है। इश्यू प्राइस ज़रूर जाँचें।",
+                "Conclusion: Rights issues can pressure the stock short-term due to dilution. Check the issue price.",
+            )
+        if "delist" in combined:
+            return (
+                "निष्कर्ष: डीलिस्टिंग खबर में तेज़ उतार-चढ़ाव संभव है — फ्लोर प्राइस और ऑफर प्राइस पर ध्यान रखें।",
+                "Conclusion: Delisting news can trigger sharp volatility. Watch the floor and offer prices.",
+            )
+        if "merger" in combined or "amalgamation" in combined:
+            return (
+                "निष्कर्ष: मर्जर में शेयर स्वैप रेशियो देखना ज़रूरी है — दोनों कंपनियों के शेयरों में उतार-चढ़ाव रह सकता है।",
+                "Conclusion: In mergers, watch the share swap ratio closely; both stocks may see volatility.",
+            )
+        if "dividend" in combined or "ex-dividend" in combined:
+            return (
+                "निष्कर्ष: डिविडेंड हल्का पॉज़िटिव माना जाता है — एक्स-डेट पर भाव लगभग डिविडेंड जितना एडजस्ट होता है।",
+                "Conclusion: Dividends are mildly positive; on the ex-date the price typically adjusts by the dividend amount.",
+            )
+        return (
+            "निष्कर्ष: यह कॉर्पोरेट एक्शन है — रिकॉर्ड डेट और शर्तों की जाँच किए बिना कोई निर्णय न लें।",
+            "Conclusion: This is a corporate action. Verify the record date and terms before taking action.",
+        )
+
+    if cat == "NEGATIVE":
+        if any(k in combined for k in ("trump", "tariff", "sanction", "trade war", "war", "attack")):
+            return (
+                "निष्कर्ष: ग्लोबल या टैरिफ से जुड़ा नेगेटिव संकेत है — बाजार और एक्सपोर्ट सेक्टर में दबाव या गैप-डाउन आ सकता है। सावधानी रखें।",
+                "Conclusion: Global or tariff-related negative cue. Markets and export-facing sectors may face pressure.",
+            )
+        return (
+            "निष्कर्ष: यह नेगेटिव संकेत है — स्टॉक में शॉर्ट टर्म गिरावट या दबाव आ सकता है। सावधानी रखें और स्टॉप लॉस का ध्यान रखें।",
+            "Conclusion: Negative cue — the stock may face short-term selling pressure. Stay cautious and respect stop-loss levels.",
+        )
+
+    if cat == "POSITIVE":
+        if any(k in combined for k in ("order", "contract", "project")):
+            return (
+                "निष्कर्ष: नया ऑर्डर या प्रोजेक्ट कंपनी के लिए पॉज़िटिव है — शेयर में उछाल या मज़बूती आ सकती है। चार्ट और वॉल्यूम देखकर नज़र रखें।",
+                "Conclusion: New order/project win is positive and may boost sentiment. Watch chart confirmation and volume.",
+            )
+        if "acquir" in combined or "acquisition" in combined:
+            return (
+                "निष्कर्ष: एक्विज़िशन आमतौर पर ग्रोथ के लिए पॉज़िटिव हो सकता है, पर डील प्राइस और कर्ज पर भी नज़र रखें।",
+                "Conclusion: Acquisitions can be positive for growth, though watch deal valuation and debt impact.",
+            )
+        return (
+            "निष्कर्ष: यह पॉज़िटिव संकेत है — शेयर में तेज़ी आ सकती है। कन्फर्मेशन के लिए चार्ट और वॉल्यूम देखें।",
+            "Conclusion: Positive cue — the stock may see upward momentum. Confirm with price action and volume.",
+        )
+
+    if cat == "CRYPTO":
+        return (
+            "निष्कर्ष: क्रिप्टो का प्रमुख अपडेट है — बड़े मूव से रिस्क-ऑन या रिस्क-ऑफ सेंटिमेंट पर असर पड़ सकता है।",
+            "Conclusion: Major crypto update — sharp moves can reflect broader risk-on or risk-off sentiment.",
+        )
+    if cat == "COMMODITY":
+        return (
+            "निष्कर्ष: कमोडिटी अपडेट — गोल्ड, सिल्वर, क्रूड या मेटल की चाल संबंधित सेक्टर (मेटल, पेंट, ऑयल) पर असर डाल सकती है।",
+            "Conclusion: Commodity update — moves in gold, silver, crude, or metals can impact related stock sectors.",
+        )
+    return (
+        "निष्कर्ष: सामान्य मार्केट अपडेट — इस पर नज़र रखें, सीधा बड़ा असर किसी बड़े बदलाव या आंकड़े पर निर्भर करेगा।",
+        "Conclusion: General market update — direct impact depends on follow-through or major policy/data shifts.",
+    )
+
+
 def build_speech_script(item: dict) -> str:
     cat = item.get("category", "MACRO")
     sym = item.get("symbol", "")
     title_hi = item.get("title_hi") or item.get("title_en") or ""
     sum_hi = item.get("summary_hi") or ""
     is_urgent = bool(item.get("is_urgent"))
+    conc_hi = item.get("conclusion_hi") or build_conclusion(item)[0]
 
     if cat == "CORPORATE_ACTION":
         prefix = f"ध्यान दें! कॉर्पोरेट एक्शन अलर्ट! {sym + ' के लिए ' if sym else ''}"
@@ -595,8 +693,8 @@ def build_speech_script(item: dict) -> str:
 
     body = title_hi.strip()
     if sum_hi and sum_hi.strip().lower()[:25] != title_hi.strip().lower()[:25]:
-        body = f"{body}. {sum_hi.strip()}"
-    return re.sub(r"\s+", " ", f"{prefix}{body}").strip()[:480]
+        body = f"{body}. {sum_hi.strip()[:140]}"
+    return re.sub(r"\s+", " ", f"{prefix}{body}. {conc_hi}").strip()[:560]
 
 
 def build_speech_script_en(item: dict) -> str:
@@ -605,6 +703,7 @@ def build_speech_script_en(item: dict) -> str:
     title_en = item.get("title_en") or ""
     sum_en = item.get("summary_en") or ""
     is_urgent = bool(item.get("is_urgent"))
+    conc_en = item.get("conclusion_en") or build_conclusion(item)[1]
 
     if cat == "CORPORATE_ACTION":
         prefix = f"Attention! Corporate Action Alert! {sym + ': ' if sym else ''}"
@@ -623,8 +722,8 @@ def build_speech_script_en(item: dict) -> str:
 
     body = title_en.strip()
     if sum_en and sum_en.strip().lower()[:25] != title_en.strip().lower()[:25]:
-        body = f"{body}. {sum_en.strip()}"
-    return re.sub(r"\s+", " ", f"{prefix}{body}").strip()[:480]
+        body = f"{body}. {sum_en.strip()[:140]}"
+    return re.sub(r"\s+", " ", f"{prefix}{body}. {conc_en}").strip()[:560]
 
 
 async def _synth_one_mp3(text: str, voice: str, out_path: str) -> bool:
@@ -725,6 +824,8 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
                 "summary_en": it.get("summary_en", ""),
                 "title_hi": it.get("title_hi", it.get("title_en", "")),
                 "summary_hi": it.get("summary_hi", ""),
+                "conclusion_hi": it.get("conclusion_hi", ""),
+                "conclusion_en": it.get("conclusion_en", ""),
                 "speech_hi": it.get("speech_hi", ""),
                 "speech_en": it.get("speech_en", ""),
                 "source": it.get("source", ""),
@@ -904,6 +1005,7 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
 
   <div class="bar">
     <span style="font-size:11px;color:#94a3b8;font-weight:700">TIME:</span>
+    <button class="btn" id="tm-0.25" onclick="setTime(0.25)">15 मिनट</button>
     <button class="btn" id="tm-1" onclick="setTime(1)">1 घंटा</button>
     <button class="btn" id="tm-3" onclick="setTime(3)">3 घंटे</button>
     <button class="btn" id="tm-5" onclick="setTime(5)">5 घंटे</button>
@@ -963,6 +1065,7 @@ let queue = [];
 let queueIdx = -1;
 let currentId = null;
 let isPaused = false;
+let userStopped = false;
 let activeBackend = null; // 'audio' | 'speech' | null
 let playSeq = 0;
 let watchdogTimer = null;
@@ -1025,7 +1128,7 @@ function pickStock(sym) {
 }
 function setTime(t) {
   activeTime = t;
-  ['1','3','5','SESSION','24','ALL'].forEach(k => {
+  ['0.25','1','3','5','SESSION','24','ALL'].forEach(k => {
     const el = document.getElementById('tm-'+k);
     if (el) el.classList.toggle('active', String(k) === String(t));
   });
@@ -1116,6 +1219,7 @@ function cardHtml(r, idPrefix='card-') {
       </div>
       <div class="hi-title">${esc(r.title_hi || r.title_en)}</div>
       ${r.summary_hi ? `<div class="hi-sum">${esc(r.summary_hi)}</div>` : ''}
+      ${(r.conclusion_hi || r.conclusion_en) ? `<div style="margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);font-size:12px;color:#e0f2fe;font-weight:600">💡 ${esc(activeLang === 'en' ? (r.conclusion_en || r.conclusion_hi) : (r.conclusion_hi || r.conclusion_en))}</div>` : ''}
       <div class="en-title">${esc(r.title_en)}</div>
     </div>
     <div class="cactions">
@@ -1224,13 +1328,17 @@ function applySpeed() {
   audioEl.preservesPitch = true;
 }
 function stopAudio() {
+  userStopped = true;
   playSeq++;
   clearTimers();
   queue = []; queueIdx = -1; currentId = null; isPaused = false; activeBackend = null;
   audioEl.onended = null; audioEl.onerror = null;
-  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  document.getElementById('npStatus').textContent = 'STOPPED • ' + (activeLang === 'en' ? 'ENGLISH (NEERJA)' : 'HINDI (SWARA)');
+  try { audioEl.pause(); audioEl.currentTime = 0; audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    setTimeout(() => { try { window.speechSynthesis.cancel(); } catch (e) {} }, 80);
+  }
+  document.getElementById('npStatus').textContent = '⏹ STOPPED • ' + (activeLang === 'en' ? 'ENGLISH (NEERJA)' : 'HINDI (SWARA)');
   document.getElementById('pauseBtn').textContent = '⏸ Pause';
   updateCardStates();
 }
@@ -1245,6 +1353,7 @@ function togglePause() {
       document.getElementById('npStatus').textContent = `⏸ PAUSED (${queueIdx+1}/${queue.length})`;
     } else {
       isPaused = false;
+      userStopped = false;
       applySpeed();
       audioEl.play().catch(()=>{});
       document.getElementById('pauseBtn').textContent = '⏸ Pause';
@@ -1255,27 +1364,17 @@ function togglePause() {
   }
   if (activeBackend === 'speech' && 'speechSynthesis' in window) {
     if (!isPaused) {
+      // Android Chrome's speechSynthesis.pause() is unreliable; cancel() guarantees instant silence
       isPaused = true;
+      playSeq++;
       clearTimers();
-      try { window.speechSynthesis.pause(); } catch (e) {}
+      try { window.speechSynthesis.cancel(); } catch (e) {}
       document.getElementById('pauseBtn').textContent = '▶ Resume';
       document.getElementById('npStatus').textContent = `⏸ PAUSED (${queueIdx+1}/${queue.length})`;
     } else {
       isPaused = false;
-      try {
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-        } else {
-          playCurrent();
-          return;
-        }
-      } catch (e) {
-        playCurrent();
-        return;
-      }
-      document.getElementById('pauseBtn').textContent = '⏸ Pause';
-      const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
-      document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${vLbl}`;
+      userStopped = false;
+      playCurrent();
     }
   }
 }
@@ -1399,11 +1498,11 @@ function speakBrowserFallback(item, mySeq) {
   u.rate = Number(document.getElementById('speedSel').value || 1.0);
   let finished = false;
   const advance = () => {
-    if (finished || mySeq !== playSeq || isPaused) return;
+    if (finished || mySeq !== playSeq || isPaused || userStopped) return;
     finished = true;
     clearTimers();
     markHeard(item.id);
-    setTimeout(() => { if (mySeq === playSeq && !isPaused) playNext(); }, 250);
+    setTimeout(() => { if (mySeq === playSeq && !isPaused && !userStopped) playNext(); }, 250);
   };
   u.onend = advance;
   u.onerror = advance;
@@ -1424,6 +1523,7 @@ function speakBrowserFallback(item, mySeq) {
 async function playCurrent() {
   const item = queue[queueIdx];
   if (!item) return;
+  userStopped = false;
   const mySeq = ++playSeq;
   clearTimers();
   isPaused = false;
@@ -1463,11 +1563,11 @@ async function playCurrent() {
     activeBackend = 'audio';
     let advanced = false;
     const goNext = () => {
-      if (advanced || mySeq !== playSeq || isPaused) return;
+      if (advanced || mySeq !== playSeq || isPaused || userStopped) return;
       advanced = true;
       clearTimers();
       markHeard(item.id);
-      setTimeout(() => { if (mySeq === playSeq && !isPaused) playNext(); }, 250);
+      setTimeout(() => { if (mySeq === playSeq && !isPaused && !userStopped) playNext(); }, 250);
     };
     audioEl.src = src;
     applySpeed();
@@ -1580,6 +1680,9 @@ def run_news_update(pregen_audio: bool = True, notify_urgent: bool = False) -> d
             s_idx += 1
         else:
             it["summary_hi"] = ""
+        c_hi, c_en = build_conclusion(it)
+        it["conclusion_hi"] = c_hi
+        it["conclusion_en"] = c_en
         it["speech_hi"] = build_speech_script(it)
         it["speech_en"] = build_speech_script_en(it)
         store[it["id"]] = it
@@ -1611,17 +1714,19 @@ def run_news_update(pregen_audio: bool = True, notify_urgent: bool = False) -> d
                     pass
             store[it["id"]] = it
 
-    # Re-tag stock symbols on existing stored items whenever new aliases/map are added
+    # Re-tag stock symbols & conclusions on existing stored items
     for v in store.values():
-        if v.get("category") in ("CRYPTO", "COMMODITY"):
-            continue
-        new_sym = detect_stock(f"{v.get('title_en', '')} {v.get('summary_en', '')}", sym_map, name_index)
-        if new_sym and not v.get("symbol"):
-            v["symbol"] = new_sym
-            v["dhan_url"] = f"https://tv.dhan.co/?symbol={quote(sym_map[new_sym], safe='')}" if new_sym in sym_map else ""
-            v["tv_url"] = f"https://www.tradingview.com/chart/?symbol={quote(f'NSE:{new_sym}', safe='')}"
-            v["speech_hi"] = build_speech_script(v)
-            v["speech_en"] = build_speech_script_en(v)
+        c_hi, c_en = build_conclusion(v)
+        v["conclusion_hi"] = c_hi
+        v["conclusion_en"] = c_en
+        if v.get("category") not in ("CRYPTO", "COMMODITY"):
+            new_sym = detect_stock(f"{v.get('title_en', '')} {v.get('summary_en', '')}", sym_map, name_index)
+            if new_sym and not v.get("symbol"):
+                v["symbol"] = new_sym
+                v["dhan_url"] = f"https://tv.dhan.co/?symbol={quote(sym_map[new_sym], safe='')}" if new_sym in sym_map else ""
+                v["tv_url"] = f"https://www.tradingview.com/chart/?symbol={quote(f'NSE:{new_sym}', safe='')}"
+        v["speech_hi"] = build_speech_script(v)
+        v["speech_en"] = build_speech_script_en(v)
 
     save_store(store)
 
