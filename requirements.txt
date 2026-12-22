@@ -1,0 +1,4 @@
+requests
+pandas
+deep-translator
+edge-tts
