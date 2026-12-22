@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>News Market — Multi-Language (Hindi &amp; English)</title>
+<style>
+  :root {
+    --bg:#060a14; --panel:#0d1424; --panel2:#111b30; --border:#1f2d47;
+    --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
+    --pos:#22c55e; --neg:#ef4444; --corp:#f59e0b;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:14px; background:var(--bg); color:var(--text); font-family:"Segoe UI",Roboto,system-ui,sans-serif; }
+  .wrap { max-width:1460px; margin:0 auto; }
+  .topbar {
+    display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;
+    background:linear-gradient(135deg,#0f172a,#101d38); border:1px solid var(--border);
+    border-radius:14px; padding:14px 18px; margin-bottom:12px;
+  }
+  h1 { margin:0; font-size:20px; color:#f8fafc; display:flex; align-items:center; gap:8px; }
+  .sub { margin-top:4px; font-size:12px; color:var(--muted); }
+  .top-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .btn {
+    background:#131f36; color:#e2e8f0; border:1px solid #334155; padding:7px 12px;
+    border-radius:9px; cursor:pointer; font-size:12px; font-weight:700; transition:all .15s;
+  }
+  .btn:hover { border-color:var(--accent); background:#192948; }
+  .btn.active { background:var(--accent); color:#04101f; border-color:var(--accent); }
+  .btn-play { background:#16a34a; border-color:#22c55e; color:#fff; }
+  .btn-play:hover { background:#15803d; }
+  .btn-refresh { background:#0284c7; border-color:#38bdf8; color:#fff; }
+  .btn-corp { background:rgba(245,158,11,.18); border-color:#f59e0b; color:#fde68a; }
+  .btn-neg { background:rgba(239,68,68,.18); border-color:#ef4444; color:#fecaca; }
+  .btn-pos { background:rgba(34,197,94,.18); border-color:#22c55e; color:#bbf7d0; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:12px; }
+  .kpi {
+    background:var(--panel); border:1px solid var(--border); border-radius:11px;
+    padding:10px 14px; cursor:pointer;
+  }
+  .kpi.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .kpi-t { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; }
+  .kpi-n { font-size:24px; font-weight:800; margin-top:3px; }
+  .bar {
+    display:flex; flex-wrap:wrap; gap:7px; align-items:center;
+    background:var(--panel); border:1px solid var(--border); border-radius:11px;
+    padding:10px 12px; margin-bottom:10px;
+  }
+  .player {
+    position:sticky; top:8px; z-index:20;
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
+    background:#0c172c; border:1px solid #2563eb; border-radius:12px;
+    padding:10px 14px; margin-bottom:12px; box-shadow:0 8px 28px rgba(0,0,0,.45);
+  }
+  .now-playing { flex:1; min-width:240px; font-size:13px; color:#f8fafc; }
+  .now-playing small { display:block; color:var(--accent); font-size:11px; font-weight:700; margin-bottom:2px; }
+  select, input[type="number"], input[type="search"] {
+    background:#070c18; color:var(--text); border:1px solid #334155;
+    border-radius:8px; padding:6px 9px; font-size:12px;
+  }
+  .alert-box {
+    background:linear-gradient(90deg,rgba(245,158,11,.13),rgba(239,68,68,.10));
+    border:1px solid rgba(245,158,11,.5); border-radius:12px; padding:12px; margin-bottom:12px;
+  }
+  .alert-box h2 { margin:0 0 8px; font-size:14px; color:#fde68a; }
+  .card {
+    display:flex; gap:12px; align-items:flex-start;
+    background:var(--panel); border:1px solid var(--border); border-left:4px solid #334155;
+    border-radius:11px; padding:12px 14px; margin-bottom:8px; transition:border-color .15s, background .15s;
+  }
+  .card.cat-CORPORATE_ACTION { border-left-color:var(--corp); background:#14121b; }
+  .card.cat-NEGATIVE { border-left-color:var(--neg); }
+  .card.cat-POSITIVE { border-left-color:var(--pos); }
+  .card.cat-MACRO { border-left-color:var(--accent); }
+  .card.cat-CRYPTO { border-left-color:#a855f7; background:#120f1f; }
+  .card.cat-COMMODITY { border-left-color:#eab308; background:#17150c; }
+  .card.heard { opacity:.52; }
+  .card.playing { border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8; opacity:1 !important; background:#11223d; }
+  .chk { width:18px; height:18px; margin-top:3px; cursor:pointer; accent-color:#38bdf8; flex-shrink:0; }
+  .cbody { flex:1; min-width:0; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:5px; font-size:11px; }
+  .badge { padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800; }
+  .b-CORPORATE_ACTION { background:rgba(245,158,11,.22); color:#fde68a; border:1px solid #f59e0b; }
+  .b-NEGATIVE { background:rgba(239,68,68,.20); color:#fca5a5; border:1px solid #ef4444; }
+  .b-POSITIVE { background:rgba(34,197,94,.20); color:#86efac; border:1px solid #22c55e; }
+  .b-MACRO { background:rgba(56,189,248,.16); color:#7dd3fc; border:1px solid #38bdf8; }
+  .b-CRYPTO { background:rgba(168,85,247,.20); color:#e9d5ff; border:1px solid #a855f7; }
+  .b-COMMODITY { background:rgba(234,179,8,.20); color:#fef08a; border:1px solid #eab308; }
+  .b-sym { background:#1e1b4b; color:#c7d2fe; border:1px solid #4f46e5; }
+  .b-urgent { background:#dc2626; color:#fff; }
+  .b-heard { background:#1e293b; color:#94a3b8; }
+  .b-tag { background:#0f172a; color:#cbd5e1; border:1px solid #334155; }
+  .hi-title { font-size:15px; font-weight:700; color:#f8fafc; line-height:1.45; }
+  .hi-sum { font-size:12.5px; color:#cbd5e1; margin-top:3px; line-height:1.45; }
+  .en-title { font-size:11.5px; color:var(--muted); margin-top:4px; }
+  .cactions { display:flex; flex-direction:column; gap:6px; align-items:flex-end; flex-shrink:0; }
+  .link-btn {
+    text-decoration:none; color:#7dd3fc; border:1px solid #334155; background:#091122;
+    padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;
+  }
+  .empty { text-align:center; padding:36px; color:var(--muted); }
+  #toast { font-size:12px; color:#86efac; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>🎙️ News Market <span style="font-size:12px;color:#38bdf8;font-weight:600">• Hindi (Swara) &amp; English (Neerja)</span></h1>
+      <div class="sub">
+        अपडेटेड: <strong>22-Dec-2026 10:06:04 AM IST</strong> | कुल खबरें: <strong>60</strong> |
+        नए आइटम: <strong>60</strong> | स्रोत: Moneycontrol, ET, LiveMint, BS, CNBC-TV18 + Corp Actions &amp; Global/Trump
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn active" id="lang-hi" onclick="setLang('hi')">🇮🇳 हिंदी (Swara)</button>
+      <button class="btn" id="lang-en" onclick="setLang('en')">🇬🇧 English (Neerja)</button>
+      <button class="btn btn-refresh" id="refreshBtn" onclick="liveRefresh(false)">🔄 अभी ताज़ा न्यूज़ लाओ</button>
+      <button class="btn btn-play" onclick="liveRefresh(true)">⚡ Refresh &amp; Play</button>
+      <span id="toast"></span>
+    </div>
+  </div>
+
+  <div class="player">
+    <div class="now-playing">
+      <small id="npStatus">READY • SWARA HINDI VOICE</small>
+      <span id="npText">सुनने के लिए किसी भी प्ले बटन को दबाएँ — जो खबर सुनी जाएगी, वह अपने आप Heard मार्क होकर अगली बार रिपीट नहीं होगी।</span>
+    </div>
+    <button class="btn btn-play" onclick="playMode('ALL')">▶ All News (लगातार)</button>
+    <button class="btn" onclick="playMode('UNHEARD')">🆕 सिर्फ अनसुनी</button>
+    <button class="btn" onclick="playMode('TICKED')">☑ चुनी हुई</button>
+    <button class="btn btn-corp" onclick="playMode('CORPORATE_ACTION')">⚠ Corp Actions</button>
+    <button class="btn btn-neg" onclick="playMode('NEGATIVE')">🔴 Negative</button>
+    <button class="btn btn-pos" onclick="playMode('POSITIVE')">🟢 Positive</button>
+    <button class="btn" style="border-color:#a855f7;color:#e9d5ff" onclick="playMode('CRYPTO')">₿ Crypto</button>
+    <button class="btn" style="border-color:#eab308;color:#fef08a" onclick="playMode('COMMODITY')">🟡 Commodities</button>
+    <button class="btn" onclick="playPrev()">⏮ Prev</button>
+    <button class="btn" onclick="repeatCurrent()">🔁 Repeat</button>
+    <button class="btn" onclick="togglePause()" id="pauseBtn">⏸ Pause</button>
+    <button class="btn" onclick="playNext()">⏭ Next</button>
+    <button class="btn" onclick="stopAudio()">⏹ Stop</button>
+    <select id="speedSel" onchange="applySpeed()" title="आवाज़ की गति (Voice Speed)">
+      <option value="0.75">0.75x (धीमी)</option>
+      <option value="0.85">0.85x</option>
+      <option value="0.95">0.95x</option>
+      <option value="1" selected>1.0x (Normal)</option>
+      <option value="1.1">1.1x</option>
+      <option value="1.25">1.25x</option>
+    </select>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi active" id="kpi-ALL" onclick="setCat('ALL')"><div class="kpi-t">सभी खबरें</div><div class="kpi-n" id="kn-ALL">0</div></div>
+    <div class="kpi" id="kpi-CORPORATE_ACTION" onclick="setCat('CORPORATE_ACTION')"><div class="kpi-t">⚠ Split / Demerger / CA</div><div class="kpi-n" id="kn-CORP" style="color:#fbbf24">0</div></div>
+    <div class="kpi" id="kpi-NEGATIVE" onclick="setCat('NEGATIVE')"><div class="kpi-t">🔴 Negative / Dispute</div><div class="kpi-n" id="kn-NEG" style="color:#f87171">0</div></div>
+    <div class="kpi" id="kpi-POSITIVE" onclick="setCat('POSITIVE')"><div class="kpi-t">🟢 Positive / Orders</div><div class="kpi-n" id="kn-POS" style="color:#4ade80">0</div></div>
+    <div class="kpi" id="kpi-MACRO" onclick="setCat('MACRO')"><div class="kpi-t">⚪ Global / Macro</div><div class="kpi-n" id="kn-MAC" style="color:#38bdf8">0</div></div>
+    <div class="kpi" id="kpi-COMMODITY" onclick="setCat('COMMODITY')"><div class="kpi-t">🟡 Commodities (अलग)</div><div class="kpi-n" id="kn-COM" style="color:#facc15">0</div></div>
+    <div class="kpi" id="kpi-CRYPTO" onclick="setCat('CRYPTO')"><div class="kpi-t">₿ Crypto Major (अलग)</div><div class="kpi-n" id="kn-CRY" style="color:#c084fc">0</div></div>
+    <div class="kpi" id="kpi-UNHEARD" onclick="toggleUnheardOnly()"><div class="kpi-t">🆕 अनसुनी (Unheard)</div><div class="kpi-n" id="kn-UNH" style="color:#e879f9">0</div></div>
+  </div>
+
+  <div class="bar">
+    <span style="font-size:11px;color:#94a3b8;font-weight:700">TIME:</span>
+    <button class="btn" id="tm-1" onclick="setTime(1)">1 घंटा</button>
+    <button class="btn" id="tm-3" onclick="setTime(3)">3 घंटे</button>
+    <button class="btn" id="tm-5" onclick="setTime(5)">5 घंटे</button>
+    <button class="btn active" id="tm-SESSION" onclick="setTime('SESSION')">पिछले सेशन से (3:30 PM)</button>
+    <button class="btn" id="tm-24" onclick="setTime(24)">24 घंटे</button>
+    <button class="btn" id="tm-ALL" onclick="setTime('ALL')">सभी</button>
+    <input type="number" id="customHrs" min="1" max="168" placeholder="Hrs" style="width:66px" onchange="if(this.value)setTime(Number(this.value))" />
+    <span style="width:1px;height:20px;background:#334155;margin:0 4px"></span>
+    <button class="btn" id="unhBtn" onclick="toggleUnheardOnly()">सिर्फ अनसुनी दिखाएँ</button>
+    <button class="btn" onclick="selectAllVisible(true)">☑ सब चुनें</button>
+    <button class="btn" onclick="selectAllVisible(false)">☐ अनटिक करें</button>
+    <button class="btn" onclick="resetHeard()">↺ Heard रीसेट</button>
+    <input type="search" id="searchBox" placeholder="Stock / Trump / Split खोजें..." oninput="render()" style="min-width:210px;margin-left:auto" />
+  </div>
+
+  <div id="urgentBox" class="alert-box" style="display:none">
+    <h2>⚠ तुरंत ध्यान दें — Urgent Corporate Action / बड़ी Negative / Trump-Global अलर्ट</h2>
+    <div id="urgentList"></div>
+  </div>
+
+  <div id="sectionBanner" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-radius:11px;margin-bottom:10px;border:1px solid #334155;background:#101a2e">
+    <div id="sectionBannerText" style="font-size:15px;font-weight:800;color:#f8fafc"></div>
+    <button class="btn" onclick="setCat('ALL')">← सभी Stock News पर वापस जाएँ</button>
+  </div>
+
+  <div id="newsList"></div>
+</div>
+
+<audio id="audioPlayer"></audio>
+<script>
+const ROWS = [{"id": "db60c5da5083", "category": "MACRO", "is_urgent": true, "tags": ["TRUMP"], "symbol": "", "title_en": "Trump Ties US Troops in Korea to Trade Gap as Lee Visits Mar-a-Lago - The Diplomat – Asia-Pacific Current Affairs Magazine", "summary_en": "", "title_hi": "ली के मार-ए-लागो दौरे पर ट्रंप ने कोरिया में अमेरिकी सैनिकों को व्यापार अंतर से जोड़ा - द डिप्लोमैट - एशिया-प्रशांत करेंट अफेयर्स पत्रिका", "summary_hi": "", "speech_hi": "मार्केट अपडेट। ली के मार-ए-लागो दौरे पर ट्रंप ने कोरिया में अमेरिकी सैनिकों को व्यापार अंतर से जोड़ा - द डिप्लोमैट - एशिया-प्रशांत करेंट अफेयर्स पत्रिका", "speech_en": "Market update. Trump Ties US Troops in Korea to Trade Gap as Lee Visits Mar-a-Lago - The Diplomat – Asia-Pacific Current Affairs Magazine", "source": "Trump / Trade / Tariffs", "link": "https://news.google.com/rss/articles/CBMiogFBVV95cUxQbVNPUFI4X2l2MFRyRFdlWTZJMFRrN24xdkdkTDZENHdEcFhJaldaaE84M2RzMFR1bnNtYWpvN2JFOFI0cVFoN2lfUF9TbVdnSDlORDZ2MUVNeVI4cFBKT09zX2ZSTTdHclgtVFFRQXR3c3NyTFBvUHdfekRxQ1NUaHhBbnNSNlBheEY2YjJGR0U1T2x5elBZSXlFT1BZUmhyQXc?oc=5", "pub_ts": 1797914023.0, "pub_display": "22-Dec 10:03", "dhan_url": "", "tv_url": "", "audio_hi": "audio/db60c5da5083_hi.mp3", "audio_en": "audio/db60c5da5083_en.mp3"}, {"id": "912ed65a9bbb", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Laurus Labs shares jump 5% as Jefferies upgrades pharma stock to Buy, calls it ‘The Capex King’; check target price", "summary_en": "Laurus Labs share price target 2027: Laurus Labs shares jumped over 5% after Jefferies upgraded the stock to Buy and raised its target price by nearly 60%. The brokerage sees significant growth potential in the...", "title_hi": "लॉरस लैब्स के शेयर 5% उछले क्योंकि जेफ़रीज़ ने फार्मा स्टॉक को बाय में अपग्रेड किया, इसे 'द कैपेक्स किंग' कहा; लक्ष्य मूल्य की जाँच करें", "summary_hi": "लॉरस लैब्स शेयर मूल्य लक्ष्य 2027: जेफ़रीज़ द्वारा स्टॉक को खरीदें में अपग्रेड करने और इसके लक्ष्य मूल्य को लगभग 60% बढ़ाने के बाद लॉरस लैब्स के शेयरों में 5% से अधिक की वृद्धि हुई। ब्रोकरेज को इसमें उल्लेखनीय वृद्धि की संभावना दिख रही है...", "speech_hi": "पॉज़िटिव खबर। लॉरस लैब्स के शेयर 5% उछले क्योंकि जेफ़रीज़ ने फार्मा स्टॉक को बाय में अपग्रेड किया, इसे 'द कैपेक्स किंग' कहा; लक्ष्य मूल्य की जाँच करें. लॉरस लैब्स शेयर मूल्य लक्ष्य 2027: जेफ़रीज़ द्वारा स्टॉक को खरीदें में अपग्रेड करने और इसके लक्ष्य मूल्य को लगभग 60% बढ़ाने के बाद लॉरस लैब्स के शेयरों में 5% से अधिक की वृद्धि हुई। ब्रोकरेज को इसमें उल्लेखनीय वृद्धि की संभावना दिख रही है...", "speech_en": "Positive news. Laurus Labs shares jump 5% as Jefferies upgrades pharma stock to Buy, calls it ‘The Capex King’; check target price. Laurus Labs share price target 2027: Laurus Labs shares jumped over 5% after Jefferies upgraded the stock to Buy and raised its target price by nearly 60%. The brokerage sees significant growth potential in the...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/laurus-labs-shares-jump-5-as-jefferies-upgrades-pharma-stock-to-buy-calls-it-the-capex-king-check-target-price-11797912596603.html", "pub_ts": 1797913980.0, "pub_display": "22-Dec 10:03", "dhan_url": "", "tv_url": "", "audio_hi": "audio/912ed65a9bbb_hi.mp3", "audio_en": "audio/912ed65a9bbb_en.mp3"}, {"id": "299eb845d42a", "category": "COMMODITY", "is_urgent": false, "tags": ["COMMODITY", "CRUDE"], "symbol": "", "title_en": "Stock Markets Fall: Sensex Drops 400 Pts Amid Crude, US Yields", "summary_en": "", "title_hi": "शेयर बाजारों में गिरावट: कच्चे तेल और अमेरिकी पैदावार के बीच सेंसेक्स 400 अंक गिरा", "summary_hi": "", "speech_hi": "कमोडिटी अपडेट। शेयर बाजारों में गिरावट: कच्चे तेल और अमेरिकी पैदावार के बीच सेंसेक्स 400 अंक गिरा", "speech_en": "Commodity update. Stock Markets Fall: Sensex Drops 400 Pts Amid Crude, US Yields", "source": "Rediff Money", "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxPQUJfNG9kQ0p5SFhOeGNEQ3UtUGx4Yy1UMG1MSDNMemJNMkFwaWdXb2JzcS00Z3FQU0txWkVEN1QzZkwxZ0RFYV80SlFBMHBiTTJnbC1HLUhMMHZyRGI0Ukk1eGMwaFlRVm9HZ0hpMWZhR0dOQVhpbHoxZlNnZW1PRF9ibG5SX2RzWGJNLXJobWpiNXlPZ3ZHMUNxQmdtSUprVm5XbjFiUm1oaERqN3VXUzJ3?oc=5", "pub_ts": 1797913800.0, "pub_display": "22-Dec 10:00", "dhan_url": "", "tv_url": "", "audio_hi": "audio/299eb845d42a_hi.mp3", "audio_en": "audio/299eb845d42a_en.mp3"}, {"id": "cae2f53919f9", "category": "NEGATIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Sensex Today | Stock Market Live Updates: Nifty extends losses to 110 points, index slumps to 25,450", "summary_en": "", "title_hi": "सेंसेक्स आज | स्टॉक मार्केट लाइव अपडेट: निफ्टी में 110 अंकों की गिरावट, सूचकांक 25,450 पर लुढ़का", "summary_hi": "", "speech_hi": "नेगेटिव खबर। सेंसेक्स आज | स्टॉक मार्केट लाइव अपडेट: निफ्टी में 110 अंकों की गिरावट, सूचकांक 25,450 पर लुढ़का", "speech_en": "Negative news. Sensex Today | Stock Market Live Updates: Nifty extends losses to 110 points, index slumps to 25,450", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/stock-market-live-updates-sensex-nifty-50-expiry-today-psu-banks-boi-bom-sbi-iifl-sudarshan-chem-chola-share-price-liveblog-20058508.htm", "pub_ts": 1797913695.0, "pub_display": "22-Dec 09:58", "dhan_url": "", "tv_url": "", "audio_hi": "audio/cae2f53919f9_hi.mp3", "audio_en": "audio/cae2f53919f9_en.mp3"}, {"id": "d7dbfbf9b215", "category": "NEGATIVE", "is_urgent": true, "tags": [], "symbol": "TCS", "title_en": "IT stocks crash again! Mphasis, Coforge, Wipro, Infosys, TCS fall as Nifty IT sheds 7.5% in 9 sessions | Key reasons why", "summary_en": "Indian IT stocks fell as broad market weakness, foreign investor selling and concerns about global technology demand weighed on sentiment. The Nifty IT index has declined in eight of the past nine sessions. A...", "title_hi": "आईटी शेयरों में फिर गिरावट! एमफैसिस, कॉफोर्ज, विप्रो, इंफोसिस, टीसीएस में गिरावट, निफ्टी आईटी में 9 सत्रों में 7.5% की गिरावट | मुख्य कारण क्यों", "summary_hi": "बाजार की व्यापक कमजोरी, विदेशी निवेशकों की बिकवाली और वैश्विक प्रौद्योगिकी मांग के बारे में चिंताओं के कारण भारतीय आईटी शेयरों में गिरावट आई। पिछले नौ सत्रों में से आठ में निफ्टी आईटी इंडेक्स में गिरावट आई है। ए...", "speech_hi": "सावधान! बड़ी बुरी खबर अलर्ट! TCS के लिए आईटी शेयरों में फिर गिरावट! एमफैसिस, कॉफोर्ज, विप्रो, इंफोसिस, टीसीएस में गिरावट, निफ्टी आईटी में 9 सत्रों में 7.5% की गिरावट | मुख्य कारण क्यों. बाजार की व्यापक कमजोरी, विदेशी निवेशकों की बिकवाली और वैश्विक प्रौद्योगिकी मांग के बारे में चिंताओं के कारण भारतीय आईटी शेयरों में गिरावट आई। पिछले नौ सत्रों में से आठ में निफ्टी आईटी इंडेक्स में गिरावट आई है। ए...", "speech_en": "Warning! Urgent negative alert! TCS: IT stocks crash again! Mphasis, Coforge, Wipro, Infosys, TCS fall as Nifty IT sheds 7.5% in 9 sessions | Key reasons why. Indian IT stocks fell as broad market weakness, foreign investor selling and concerns about global technology demand weighed on sentiment. The Nifty IT index has declined in eight of the past nine sessions. A...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/it-stocks-crash-again-mphasis-coforge-wipro-infosys-tcs-fall-as-nifty-it-sheds-7-5-in-9-sessions-key-reasons-why-11797912691259.html", "pub_ts": 1797913689.0, "pub_display": "22-Dec 09:58", "dhan_url": "https://tv.dhan.co/?symbol=NSEE11536%3ATATA%20CONSULTANCY%20SERVICES", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3ATCS", "audio_hi": "audio/d7dbfbf9b215_hi.mp3", "audio_en": "audio/d7dbfbf9b215_en.mp3"}, {"id": "36cd18284e29", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Cooling copper and aluminium prices could limit margin recovery for AC makers: HDFC Securities", "summary_en": "AC manufacturers face mounting pressure on margins as intense competition and dealer resistance make price increases difficult to implement. With copper and aluminium prices cooling by 15-20%, companies may struggle...", "title_hi": "तांबे और एल्यूमीनियम की कीमतें कम होने से एसी निर्माताओं के लिए मार्जिन रिकवरी सीमित हो सकती है: एचडीएफसी सिक्योरिटीज", "summary_hi": "एसी निर्माताओं को मार्जिन पर बढ़ते दबाव का सामना करना पड़ रहा है क्योंकि तीव्र प्रतिस्पर्धा और डीलर प्रतिरोध के कारण मूल्य वृद्धि को लागू करना मुश्किल हो गया है। तांबे और एल्यूमीनियम की कीमतों में 15-20% की गिरावट के साथ, कंपनियों को संघर्ष करना पड़ सकता है...", "speech_hi": "मार्केट अपडेट। तांबे और एल्यूमीनियम की कीमतें कम होने से एसी निर्माताओं के लिए मार्जिन रिकवरी सीमित हो सकती है: एचडीएफसी सिक्योरिटीज. एसी निर्माताओं को मार्जिन पर बढ़ते दबाव का सामना करना पड़ रहा है क्योंकि तीव्र प्रतिस्पर्धा और डीलर प्रतिरोध के कारण मूल्य वृद्धि को लागू करना मुश्किल हो गया है। तांबे और एल्यूमीनियम की कीमतों में 15-20% की गिरावट के साथ, कंपनियों को संघर्ष करना पड़ सकता है...", "speech_en": "Market update. Cooling copper and aluminium prices could limit margin recovery for AC makers: HDFC Securities. AC manufacturers face mounting pressure on margins as intense competition and dealer resistance make price increases difficult to implement. With copper and aluminium prices cooling by 15-20%, companies may struggle...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/videos/market/cooling-copper-aluminium-prices-limit-ac-makers-margin-recovery-hdfc-securities-20058633.htm", "pub_ts": 1797912867.0, "pub_display": "22-Dec 09:44", "dhan_url": "", "tv_url": "", "audio_hi": "audio/36cd18284e29_hi.mp3", "audio_en": "audio/36cd18284e29_en.mp3"}, {"id": "8ca85f3714dd", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Sagar Defence Engineering IPO: Why are brokerages mixed on ₹3,409-cr offer?", "summary_en": "Sagar Defence Engineering IPO price band is set at ₹93 to ₹98 per share. Investors can apply for the offer in lots of 153 shares.", "title_hi": "सागर डिफेंस इंजीनियरिंग आईपीओ: ₹3,409 करोड़ के ऑफर पर ब्रोकरेज मिश्रित क्यों हैं?", "summary_hi": "सागर डिफेंस इंजीनियरिंग आईपीओ का मूल्य दायरा ₹93 से ₹98 प्रति शेयर निर्धारित किया गया है। निवेशक 153 शेयरों के लॉट में ऑफर के लिए आवेदन कर सकते हैं।", "speech_hi": "मार्केट अपडेट। सागर डिफेंस इंजीनियरिंग आईपीओ: ₹3,409 करोड़ के ऑफर पर ब्रोकरेज मिश्रित क्यों हैं?", "speech_en": "Market update. Sagar Defence Engineering IPO: Why are brokerages mixed on ₹3,409-cr offer?", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/sagar-defence-engineering-ipo-review-why-are-brokerages-mixed-on-the-3-409-crore-offer-126122200164_1.html", "pub_ts": 1797912609.0, "pub_display": "22-Dec 09:40", "dhan_url": "", "tv_url": "", "audio_hi": "audio/8ca85f3714dd_hi.mp3", "audio_en": "audio/8ca85f3714dd_en.mp3"}, {"id": "4f47cc928e5b", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "ICICIBANK", "title_en": "India offers a hedge against US market volatility; ICICI Bank, BEL among top picks: Matt Orton", "summary_en": "Matt Orton, Chief Market Strategist at Raymond James Investment discusses the 2027 global market outlook, S&P 500 earnings prospects, AI spending, cybersecurity opportunities and his preferred Indian stocks.", "title_hi": "भारत अमेरिकी बाजार की अस्थिरता के खिलाफ बचाव की पेशकश करता है; टॉप पिक्स में आईसीआईसीआई बैंक, बीईएल: मैट ऑर्टन", "summary_hi": "रेमंड जेम्स इन्वेस्टमेंट के मुख्य बाजार रणनीतिकार मैट ऑर्टन ने 2027 वैश्विक बाजार दृष्टिकोण, एसएंडपी 500 आय संभावनाओं, एआई खर्च, साइबर सुरक्षा अवसरों और अपने पसंदीदा भारतीय शेयरों पर चर्चा की।", "speech_hi": "पॉज़िटिव खबर। ICICIBANK — भारत अमेरिकी बाजार की अस्थिरता के खिलाफ बचाव की पेशकश करता है; टॉप पिक्स में आईसीआईसीआई बैंक, बीईएल: मैट ऑर्टन. रेमंड जेम्स इन्वेस्टमेंट के मुख्य बाजार रणनीतिकार मैट ऑर्टन ने 2027 वैश्विक बाजार दृष्टिकोण, एसएंडपी 500 आय संभावनाओं, एआई खर्च, साइबर सुरक्षा अवसरों और अपने पसंदीदा भारतीय शेयरों पर चर्चा की।", "speech_en": "Positive news. ICICIBANK: India offers a hedge against US market volatility; ICICI Bank, BEL among top picks: Matt Orton. Matt Orton, Chief Market Strategist at Raymond James Investment discusses the 2027 global market outlook, S&P 500 earnings prospects, AI spending, cybersecurity opportunities and his preferred Indian stocks.", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/icici-bank-bharat-electronics-hal-dlf-nykaa-bharti-airtel-2027-top-indian-stock-picks-matt-orton-alpha-article-20058564.htm", "pub_ts": 1797912572.0, "pub_display": "22-Dec 09:39", "dhan_url": "https://tv.dhan.co/?symbol=NSEE4963%3AICICI%20BANK", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AICICIBANK", "audio_hi": "audio/4f47cc928e5b_hi.mp3", "audio_en": "audio/4f47cc928e5b_en.mp3"}, {"id": "2fb60ce74a8e", "category": "NEGATIVE", "is_urgent": true, "tags": ["TRUMP"], "symbol": "", "title_en": "Why are China and the EU unhappy about a US law to restrict chip exports – and will Trump veto it?", "summary_en": "", "title_hi": "चिप निर्यात को प्रतिबंधित करने वाले अमेरिकी कानून से चीन और यूरोपीय संघ नाखुश क्यों हैं - और क्या ट्रम्प इस पर वीटो करेंगे?", "summary_hi": "", "speech_hi": "सावधान! बड़ी बुरी खबर अलर्ट! चिप निर्यात को प्रतिबंधित करने वाले अमेरिकी कानून से चीन और यूरोपीय संघ नाखुश क्यों हैं - और क्या ट्रम्प इस पर वीटो करेंगे?", "speech_en": "Warning! Urgent negative alert! Why are China and the EU unhappy about a US law to restrict chip exports – and will Trump veto it?", "source": "The Guardian", "link": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPNVBZZTZGUW1aTE5NSXZkYjQ5SjZVZDZGRmNVTk9hLWlsMnhnNmdqdHlLVmh4a1ZKWVBYX3VsaWkwMk4yTlE3WTFDclF2S1RlVklsNWZWWHh4TUZ4YTVJTDd4NVgtdEpBMkdqTENRcDR6dVBtSkJEdFFneFpKUUNPSWxZbWt3Vjd6MWVqMUVvMVg5akFPMnp0RWctbmt6V3A1QVc2TXFrdw?oc=5", "pub_ts": 1797912480.0, "pub_display": "22-Dec 09:38", "dhan_url": "", "tv_url": "", "audio_hi": "audio/2fb60ce74a8e_hi.mp3", "audio_en": "audio/2fb60ce74a8e_en.mp3"}, {"id": "44b3355a0aaf", "category": "MACRO", "is_urgent": false, "tags": ["ORDER/DEAL"], "symbol": "HAL", "title_en": "HAL, pharma CDMOs and premium consumption remain top themes, says Marketsmith India's Mayuresh Joshi", "summary_en": "Mayuresh Joshi of Marketsmith India expects HAL to post 18-20% revenue growth over the next two to three years, backed by a strong order book and stable margins. He also shared his views on pharma CDMOs, premium...", "title_hi": "मार्केटस्मिथ इंडिया के मयूरेश जोशी का कहना है कि एचएएल, फार्मा सीडीएमओ और प्रीमियम खपत शीर्ष विषय बने हुए हैं", "summary_hi": "मार्केटस्मिथ इंडिया के मयूरेश जोशी को उम्मीद है कि मजबूत ऑर्डर बुक और स्थिर मार्जिन के दम पर एचएएल अगले दो से तीन वर्षों में 18-20% राजस्व वृद्धि दर्ज करेगी। उन्होंने फार्मा सीडीएमओ, प्रीमियम... पर भी अपने विचार साझा किए।", "speech_hi": "मार्केट अपडेट। मार्केटस्मिथ इंडिया के मयूरेश जोशी का कहना है कि एचएएल, फार्मा सीडीएमओ और प्रीमियम खपत शीर्ष विषय बने हुए हैं", "speech_en": "Market update. HAL, pharma CDMOs and premium consumption remain top themes, says Marketsmith India's Mayuresh Joshi. Mayuresh Joshi of Marketsmith India expects HAL to post 18-20% revenue growth over the next two to three years, backed by a strong order book and stable margins. He also shared his views on pharma CDMOs, premium...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/videos/market/hal-revenue-growth-pharma-cdmo-iifl-finance-cybersecurity-mayuresh-joshi-marketsmith-india-20058623.htm", "pub_ts": 1797912262.0, "pub_display": "22-Dec 09:34", "dhan_url": "https://tv.dhan.co/?symbol=NSEE2303%3AHINDUSTAN%20AERONAUTICS", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AHAL", "audio_hi": "audio/44b3355a0aaf_hi.mp3", "audio_en": "audio/44b3355a0aaf_en.mp3"}, {"id": "76721c59d3c3", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Rupee edges lower to 92.43 against dollar: Factors weighing on the Indian currency", "summary_en": "The Indian rupee opened 6 paise weaker at 92.43 against the US dollar on Tuesday, pressured by elevated crude oil prices, foreign equity outflows, and a strengthening dollar.", "title_hi": "डॉलर के मुकाबले रुपया गिरकर 92.43 पर आ गया: भारतीय मुद्रा पर असर डालने वाले कारक", "summary_hi": "कच्चे तेल की ऊंची कीमतों, विदेशी इक्विटी निकासी और मजबूत डॉलर के दबाव में भारतीय रुपया मंगलवार को अमेरिकी डॉलर के मुकाबले 6 पैसे कमजोर होकर 92.43 पर खुला।", "speech_hi": "मार्केट अपडेट। डॉलर के मुकाबले रुपया गिरकर 92.43 पर आ गया: भारतीय मुद्रा पर असर डालने वाले कारक. कच्चे तेल की ऊंची कीमतों, विदेशी इक्विटी निकासी और मजबूत डॉलर के दबाव में भारतीय रुपया मंगलवार को अमेरिकी डॉलर के मुकाबले 6 पैसे कमजोर होकर 92.43 पर खुला।", "speech_en": "Market update. Rupee edges lower to 92.43 against dollar: Factors weighing on the Indian currency. The Indian rupee opened 6 paise weaker at 92.43 against the US dollar on Tuesday, pressured by elevated crude oil prices, foreign equity outflows, and a strengthening dollar.", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/currency/rupee-edges-lower-against-dollar-factors-weighing-on-currency-20058618.htm", "pub_ts": 1797912216.0, "pub_display": "22-Dec 09:33", "dhan_url": "", "tv_url": "", "audio_hi": "audio/76721c59d3c3_hi.mp3", "audio_en": "audio/76721c59d3c3_en.mp3"}, {"id": "acceef482228", "category": "MACRO", "is_urgent": true, "tags": ["TRUMP"], "symbol": "", "title_en": "Congress moves to curb Trump’s power on China chip exports", "summary_en": "", "title_hi": "कांग्रेस ने चीन के चिप निर्यात पर ट्रम्प की शक्ति पर अंकुश लगाने के लिए कदम उठाया", "summary_hi": "", "speech_hi": "मार्केट अपडेट। कांग्रेस ने चीन के चिप निर्यात पर ट्रम्प की शक्ति पर अंकुश लगाने के लिए कदम उठाया", "speech_en": "Market update. Congress moves to curb Trump’s power on China chip exports", "source": "The Washington Post", "link": "https://news.google.com/rss/articles/CBMipgFBVV95cUxOTEVLRDJhaGZIb2pxZDNjX2VNMEhTVV9hX3NzbmFOWlUzTXB0eTA2V0oyY1FMRFVPcWNHYnJFdUEyZmVLZmlQXzZjMmF0RkhfZzJ0eG5BZDNEMGFBSV93NlltY3B4YzJzQ2V6c2ZpVkgzd3pLVDNaTjFvbW15dkxVYnhlQ0ptbnlUYkZ5bVE3b29sUXpHb2NURjFOQ3R0eUd3NHpGNTZB?oc=5", "pub_ts": 1797912157.0, "pub_display": "22-Dec 09:32", "dhan_url": "", "tv_url": "", "audio_hi": "audio/acceef482228_hi.mp3", "audio_en": "audio/acceef482228_en.mp3"}, {"id": "852083e14c87", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Supreet Chemicals IPO opens today: Should investors subscribe?", "summary_en": "The price band has been fixed at ₹134-142 per share. Investors can bid in lots of 105 shares, translating into a minimum investment of ₹14,910 at the upper end of the price band.", "title_hi": "सुप्रीत केमिकल्स का आईपीओ आज खुला: क्या निवेशकों को सदस्यता लेनी चाहिए?", "summary_hi": "मूल्य दायरा ₹134-142 प्रति शेयर तय किया गया है। निवेशक 105 शेयरों के लॉट में बोली लगा सकते हैं, जिसका मतलब मूल्य बैंड के ऊपरी स्तर पर न्यूनतम निवेश ₹14,910 होगा।", "speech_hi": "पॉज़िटिव खबर। सुप्रीत केमिकल्स का आईपीओ आज खुला: क्या निवेशकों को सदस्यता लेनी चाहिए?. मूल्य दायरा ₹134-142 प्रति शेयर तय किया गया है। निवेशक 105 शेयरों के लॉट में बोली लगा सकते हैं, जिसका मतलब मूल्य बैंड के ऊपरी स्तर पर न्यूनतम निवेश ₹14,910 होगा।", "speech_en": "Positive news. Supreet Chemicals IPO opens today: Should investors subscribe?. The price band has been fixed at ₹134-142 per share. Investors can bid in lots of 105 shares, translating into a minimum investment of ₹14,910 at the upper end of the price band.", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/supreet-chemicals-ipo-opens-today-should-investors-subscribe-126122200155_1.html", "pub_ts": 1797912153.0, "pub_display": "22-Dec 09:32", "dhan_url": "", "tv_url": "", "audio_hi": "audio/852083e14c87_hi.mp3", "audio_en": "audio/852083e14c87_en.mp3"}, {"id": "a69a37dd9305", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "China's yuan holds steady as investors eye US inflation", "summary_en": "", "title_hi": "चीन का युआन स्थिर बना हुआ है क्योंकि निवेशकों की नज़र अमेरिकी मुद्रास्फीति पर है", "summary_hi": "", "speech_hi": "मार्केट अपडेट। चीन का युआन स्थिर बना हुआ है क्योंकि निवेशकों की नज़र अमेरिकी मुद्रास्फीति पर है", "speech_en": "Market update. China's yuan holds steady as investors eye US inflation", "source": "marketscreener.com", "link": "https://news.google.com/rss/articles/CBMirAFBVV95cUxQTXVpVmwtZ3JJNlY1MWkzVnpJbmVwdm1SaWs0MEt2MUFzVjB0RkpPeGNYZzhGaG1wUFlCNGdyRmNDUjM1QlVOQlFGeWkwWnZ2RzkwSm0tTE5vR3Q2RzhFY19oRWhKcHAwSElEdDVJNHg3Q2c1TmtlVEtCSk1PMkFFUkN0bDlCWXZkU1JRcjJYMVVFbGhJTUJqYlJ2STlhV1BhQjdLNl9pMkJZSkNW?oc=5", "pub_ts": 1797912136.0, "pub_display": "22-Dec 09:32", "dhan_url": "", "tv_url": "", "audio_hi": "audio/a69a37dd9305_hi.mp3", "audio_en": "audio/a69a37dd9305_en.mp3"}, {"id": "c4e94719e067", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "HDFCBANK", "title_en": "HDFC Bank Q3 results date 2026: Check earnings schedule, share price history, dividend news, more; up 17% in 3 months", "summary_en": "HDFC Bank will announce its Q3 and nine-month FY2026-27 results on January 16, 2027. Its trading window will be closed from December 25 through January 18. The bank has not confirmed a dividend decision or...", "title_hi": "एचडीएफसी बैंक Q3 परिणाम दिनांक 2026: आय कार्यक्रम, शेयर मूल्य इतिहास, लाभांश समाचार, और अधिक देखें; 3 महीने में 17% की बढ़ोतरी", "summary_hi": "एचडीएफसी बैंक 16 जनवरी, 2027 को अपने Q3 और नौ महीने के वित्त वर्ष 2026-27 के परिणामों की घोषणा करेगा। इसकी ट्रेडिंग विंडो 25 दिसंबर से 18 जनवरी तक बंद रहेगी। बैंक ने लाभांश निर्णय की पुष्टि नहीं की है या...", "speech_hi": "पॉज़िटिव खबर। HDFCBANK — एचडीएफसी बैंक Q3 परिणाम दिनांक 2026: आय कार्यक्रम, शेयर मूल्य इतिहास, लाभांश समाचार, और अधिक देखें; 3 महीने में 17% की बढ़ोतरी. एचडीएफसी बैंक 16 जनवरी, 2027 को अपने Q3 और नौ महीने के वित्त वर्ष 2026-27 के परिणामों की घोषणा करेगा। इसकी ट्रेडिंग विंडो 25 दिसंबर से 18 जनवरी तक बंद रहेगी। बैंक ने लाभांश निर्णय की पुष्टि नहीं की है या...", "speech_en": "Positive news. HDFCBANK: HDFC Bank Q3 results date 2026: Check earnings schedule, share price history, dividend news, more; up 17% in 3 months. HDFC Bank will announce its Q3 and nine-month FY2026-27 results on January 16, 2027. Its trading window will be closed from December 25 through January 18. The bank has not confirmed a dividend decision or...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/hdfc-bank-q3-results-date-2026-check-earnings-schedule-share-price-history-dividend-news-more-up-17-in-3-months-11797911201461.html", "pub_ts": 1797911930.0, "pub_display": "22-Dec 09:28", "dhan_url": "https://tv.dhan.co/?symbol=NSEE1333%3AHDFC%20BANK", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AHDFCBANK", "audio_hi": "audio/c4e94719e067_hi.mp3", "audio_en": "audio/c4e94719e067_en.mp3"}, {"id": "a675db76991e", "category": "POSITIVE", "is_urgent": false, "tags": ["LEGAL/SEBI"], "symbol": "", "title_en": "Sebi board to meet today: FPI relief, SME IPO reforms among key proposals", "summary_en": "The Sebi board is set to consider several proposed changes to market rules at its December 22 meeting, following public consultations on measures aimed at improving market access", "title_hi": "सेबी बोर्ड की बैठक आज: प्रमुख प्रस्तावों में एफपीआई राहत, एसएमई आईपीओ सुधार", "summary_hi": "बाजार पहुंच में सुधार के उद्देश्य से उपायों पर सार्वजनिक परामर्श के बाद, सेबी बोर्ड अपनी 22 दिसंबर की बैठक में बाजार नियमों में कई प्रस्तावित बदलावों पर विचार करने के लिए तैयार है।", "speech_hi": "पॉज़िटिव खबर। सेबी बोर्ड की बैठक आज: प्रमुख प्रस्तावों में एफपीआई राहत, एसएमई आईपीओ सुधार. बाजार पहुंच में सुधार के उद्देश्य से उपायों पर सार्वजनिक परामर्श के बाद, सेबी बोर्ड अपनी 22 दिसंबर की बैठक में बाजार नियमों में कई प्रस्तावित बदलावों पर विचार करने के लिए तैयार है।", "speech_en": "Positive news. Sebi board to meet today: FPI relief, SME IPO reforms among key proposals. The Sebi board is set to consider several proposed changes to market rules at its December 22 meeting, following public consultations on measures aimed at improving market access", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/sebi-board-meeting-december-22-fpi-relief-sme-ipo-reforms-agenda-126122200154_1.html", "pub_ts": 1797911832.0, "pub_display": "22-Dec 09:27", "dhan_url": "", "tv_url": "", "audio_hi": "audio/a675db76991e_hi.mp3", "audio_en": "audio/a675db76991e_en.mp3"}, {"id": "96192cfdfdbd", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Laurus Labs shares, up 151% in 2026, get upgraded to 'buy' by Jefferies; Check further upside", "summary_en": "In its \"bull case\" scenario, Jefferies assumes faster scaling of the CDMO business (at a 36% CAGR), and a revenue, EBITDA and EPS CAGR of 23%, 34% and 38% over financial year 2027-2029. The price target for Laurus...", "title_hi": "लॉरस लैब्स के शेयर, 2026 में 151% तक, जेफ़रीज़ द्वारा 'खरीदें' के लिए अपग्रेड किए गए; आगे की जांच करें", "summary_hi": "अपने \"बुल केस\" परिदृश्य में, जेफ़रीज़ ने वित्तीय वर्ष 2027-2029 में सीडीएमओ व्यवसाय (36% सीएजीआर पर) के तेजी से बढ़ने और 23%, 34% और 38% के राजस्व, ईबीआईटीडीए और ईपीएस सीएजीआर का अनुमान लगाया है। लौरस के लिए मूल्य लक्ष्य...", "speech_hi": "पॉज़िटिव खबर। लॉरस लैब्स के शेयर, 2026 में 151% तक, जेफ़रीज़ द्वारा 'खरीदें' के लिए अपग्रेड किए गए; आगे की जांच करें. अपने \"बुल केस\" परिदृश्य में, जेफ़रीज़ ने वित्तीय वर्ष 2027-2029 में सीडीएमओ व्यवसाय (36% सीएजीआर पर) के तेजी से बढ़ने और 23%, 34% और 38% के राजस्व, ईबीआईटीडीए और ईपीएस सीएजीआर का अनुमान लगाया है। लौरस के लिए मूल्य लक्ष्य...", "speech_en": "Positive news. Laurus Labs shares, up 151% in 2026, get upgraded to 'buy' by Jefferies; Check further upside. In its \"bull case\" scenario, Jefferies assumes faster scaling of the CDMO business (at a 36% CAGR), and a revenue, EBITDA and EPS CAGR of 23%, 34% and 38% over financial year 2027-2029. The price target for Laurus...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/laurus-labs-share-price-jefferies-upgrades-to-buy-target-highest-cdmo-non-arv-margins-scale-2026-returns-record-20058602.htm", "pub_ts": 1797911829.0, "pub_display": "22-Dec 09:27", "dhan_url": "", "tv_url": "", "audio_hi": "audio/96192cfdfdbd_hi.mp3", "audio_en": "audio/96192cfdfdbd_en.mp3"}, {"id": "86c571ce1bb6", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Titagarh Rail Systems among 4 stocks showing RSI Trending Up. Do you own any?", "summary_en": "“RSI trending up” means that the Relative Strength Index (RSI) values are increasing, indicating strengthening momentum in the stock's price.", "title_hi": "टीटागढ़ रेल सिस्टम्स उन 4 शेयरों में शामिल है जो आरएसआई ट्रेंडिंग दिखा रहे हैं। क्या आपके पास कोई है?", "summary_hi": "\"आरएसआई ट्रेंडिंग अप\" का मतलब है कि रिलेटिव स्ट्रेंथ इंडेक्स (आरएसआई) मान बढ़ रहे हैं, जो स्टॉक की कीमत में मजबूती की गति का संकेत देता है।", "speech_hi": "मार्केट अपडेट। टीटागढ़ रेल सिस्टम्स उन 4 शेयरों में शामिल है जो आरएसआई ट्रेंडिंग दिखा रहे हैं। क्या आपके पास कोई है?. \"आरएसआई ट्रेंडिंग अप\" का मतलब है कि रिलेटिव स्ट्रेंथ इंडेक्स (आरएसआई) मान बढ़ रहे हैं, जो स्टॉक की कीमत में मजबूती की गति का संकेत देता है।", "speech_en": "Market update. Titagarh Rail Systems among 4 stocks showing RSI Trending Up. Do you own any?. “RSI trending up” means that the Relative Strength Index (RSI) values are increasing, indicating strengthening momentum in the stock's price.", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/stocks/news/titagarh-rail-systems-among-4-stocks-showing-rsi-trending-up-do-you-own-any/slideshow/136938641.cms", "pub_ts": 1797911722.0, "pub_display": "22-Dec 09:25", "dhan_url": "", "tv_url": "", "audio_hi": "audio/86c571ce1bb6_hi.mp3", "audio_en": "audio/86c571ce1bb6_en.mp3"}, {"id": "e550de6c0deb", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Acko files draft papers for ₹1,250 crore IPO, plans fresh share issue", "summary_en": "Dec 22 (Reuters) - Indian insurer Acko Technology & Services has filed draft papers for an initial public offering ​to raise up to 2.5 billion rupees ($135.33 ​million) through a fresh issue of shares, as it ‌seeks...", "title_hi": "एको ने ₹1,250 करोड़ के आईपीओ के लिए ड्राफ्ट पेपर दाखिल किए, नए शेयर जारी करने की योजना बनाई", "summary_hi": "22 दिसंबर (रायटर्स) - भारतीय बीमाकर्ता एको टेक्नोलॉजी एंड सर्विसेज ने शेयरों के ताजा मुद्दे के माध्यम से 2.5 अरब रुपये ($135.33 मिलियन) तक जुटाने के लिए प्रारंभिक सार्वजनिक पेशकश के लिए मसौदा पत्र दाखिल किया है, क्योंकि वह चाहती है...", "speech_hi": "मार्केट अपडेट। एको ने ₹1,250 करोड़ के आईपीओ के लिए ड्राफ्ट पेपर दाखिल किए, नए शेयर जारी करने की योजना बनाई. 22 दिसंबर (रायटर्स) - भारतीय बीमाकर्ता एको टेक्नोलॉजी एंड सर्विसेज ने शेयरों के ताजा मुद्दे के माध्यम से 2.5 अरब रुपये ($135.33 मिलियन) तक जुटाने के लिए प्रारंभिक सार्वजनिक पेशकश के लिए मसौदा पत्र दाखिल किया है, क्योंकि वह चाहती है...", "speech_en": "Market update. Acko files draft papers for ₹1,250 crore IPO, plans fresh share issue. Dec 22 (Reuters) - Indian insurer Acko Technology & Services has filed draft papers for an initial public offering ​to raise up to 2.5 billion rupees ($135.33 ​million) through a fresh issue of shares, as it ‌seeks...", "source": "Business Standard", "link": "https://www.business-standard.com/companies/news/acko-files-draft-papers-for-1-250-crore-ipo-plans-fresh-share-issue-126122200076_1.html", "pub_ts": 1797911677.0, "pub_display": "22-Dec 09:24", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "b52de848f720", "category": "MACRO", "is_urgent": false, "tags": ["CENTRAL BANK"], "symbol": "", "title_en": "India could see foreign money return in 2027 as investors diversify beyond US markets: Matt Orton", "summary_en": "India could see foreign investor interest return in 2027 as global investors look beyond US markets amid concerns over Federal Reserve policy and the sustainability of the AI trade. Matt Orton, Chief Market...", "title_hi": "भारत में 2027 में विदेशी धन की वापसी हो सकती है क्योंकि निवेशक अमेरिकी बाजारों से परे विविधता ला रहे हैं: मैट ऑर्टन", "summary_hi": "भारत में 2027 में विदेशी निवेशकों की रुचि लौट सकती है क्योंकि फेडरल रिजर्व नीति और एआई व्यापार की स्थिरता पर चिंताओं के बीच वैश्विक निवेशक अमेरिकी बाजारों से परे दिख रहे हैं। मैट ऑर्टन, मुख्य बाज़ार...", "speech_hi": "मार्केट अपडेट। भारत में 2027 में विदेशी धन की वापसी हो सकती है क्योंकि निवेशक अमेरिकी बाजारों से परे विविधता ला रहे हैं: मैट ऑर्टन", "speech_en": "Market update. India could see foreign money return in 2027 as investors diversify beyond US markets: Matt Orton. India could see foreign investor interest return in 2027 as global investors look beyond US markets amid concerns over Federal Reserve policy and the sustainability of the AI trade. Matt Orton, Chief Market...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/videos/market/matt-orton-india-foreign-investor-inflows-us-market-diversification-2027-20058607.htm", "pub_ts": 1797911337.0, "pub_display": "22-Dec 09:18", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "f10ab5779a87", "category": "COMMODITY", "is_urgent": false, "tags": ["COMMODITY", "CRUDE"], "symbol": "", "title_en": "Sensex, Nifty open flat as crude oil prices hover around $90 per barrel | Business News", "summary_en": "", "title_hi": "कच्चे तेल की कीमतें 90 डॉलर प्रति बैरल के आसपास रहने से सेंसेक्स, निफ्टी सपाट खुले | व्यापार समाचार", "summary_hi": "", "speech_hi": "कमोडिटी अपडेट। कच्चे तेल की कीमतें 90 डॉलर प्रति बैरल के आसपास रहने से सेंसेक्स, निफ्टी सपाट खुले | व्यापार समाचार", "speech_en": "Commodity update. Sensex, Nifty open flat as crude oil prices hover around $90 per barrel | Business News", "source": "Hindustan Times", "link": "https://news.google.com/rss/articles/CBMiygFBVV95cUxPOU03bFhzVGlCTGJiTjBGN3ZqUGZybXJSdnZKVDNkVE1xZVlONmJsYlU2S2RBNFRQczVvdXZQX1dyS0hzNlUtNXBzTENjNm92X3hiaGdFU2w0WGkxb2x0R1pPbnR0UjJjdEN5S3VDOTlwQV93eEtLNUNDdFl5eGpSS201d2M0YmJQVjVGbk14bURmQ0VwbVN3dTdHT1BVQmZmNTZRdll2S1k3c3VJWmtHVXM2NTl4SEtZNm1aYURGZTBmTkFZZXlSd2V30gHPAUFVX3lxTE5qbXpCSHFyb3ZhMEZjNGg0Ml8zNnR6MFNHWmtqaktwS1hFbm43c3pEbDlvUzlsTUJEbWF2ZkVfVHN2TWo0am4xX0p3empFbDJYdW9hOXFUaFhoVy1JLUpkMFNiRDRhVk0xV0ZqMEF2d195WVQzWXpLWlNURGlJMlR3MXd0emgxTVJhdHB4eGZlaXBTeXYzdWlnazFVYlUwd05Zd2twU3NOdkhuZURyaHhEcERjNlFtTHp0bXlkTnFqNk9mc09iZ3hBRVdGSENyMA?oc=5", "pub_ts": 1797911202.0, "pub_display": "22-Dec 09:16", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "bd34d1a10762", "category": "NEGATIVE", "is_urgent": true, "tags": ["TRUMP", "TARIFF/TRADE"], "symbol": "", "title_en": "Trump imposes 100% tariff on US anthracite coal imports", "summary_en": "", "title_hi": "ट्रम्प ने अमेरिकी एन्थ्रेसाइट कोयला आयात पर 100% टैरिफ लगाया", "summary_hi": "", "speech_hi": "सावधान! बड़ी बुरी खबर अलर्ट! ट्रम्प ने अमेरिकी एन्थ्रेसाइट कोयला आयात पर 100% टैरिफ लगाया", "speech_en": "Warning! Urgent negative alert! Trump imposes 100% tariff on US anthracite coal imports", "source": "BusinessLine", "link": "https://news.google.com/rss/articles/CBMivwFBVV95cUxOWnZoUEd6QUdzNEJBaTRERVp5QjRPZGpRZ1N4TF9nWldUSTN3SHFWRUZvRWx1cU8yRlVsTGw1S0pvSTRteWdEcWpXNVY5V1hTUC15d1FWVlZ3dHJjVmFSaF80YmhXR2FGNkE2UmQ1OERpTDE0Xy1rdFliZ0JNWWwyTG11OTFNTmFkdVZVVUZ0UXdHU3ZOUGhUa2FncDhJQVp2Q01iN1NCMjJ1MUo0a1hERVlDdU5oWV8xN1BNbDBQa9IBxgFBVV95cUxOQTZQRmx3WjFtUTZ2emNBeGVEZi0zcFNGdGRiVG5jNGlxaWpPMUVuaHVnWDZqZXI5N1pLazY2MUJtSVhIYk5sZ2w4c1E3SzFZbVU0ajlNaUF4QjJiMEV3ZkhoQ1ZtYUJTYnBuMGdLUWlGVEp4dnVvcDNtaGt6N25GQUlqY1BuRlMxSGxNV084MFY5bm1WSVhBUWJoNVVKN1paWlZacFBPSlJkR1BKVmczSHU4dmNhTlVRc1NQZy1FVVU3UVVWQkE?oc=5", "pub_ts": 1797911102.0, "pub_display": "22-Dec 09:15", "dhan_url": "", "tv_url": "", "audio_hi": "audio/bd34d1a10762_hi.mp3", "audio_en": "audio/bd34d1a10762_en.mp3"}, {"id": "effb44629781", "category": "CORPORATE_ACTION", "is_urgent": true, "tags": ["SPLIT/DEMERGER"], "symbol": "", "title_en": "Demerger News: Stock below ₹100! NCLT approves business split plan of Delta Corp - details", "summary_en": "Demerger News: The Mumbai bench of NCLT has approved the demerger plan of Delta Corp. Delta Corp demerger plan involves separating its existing business into two different entities and merge one of its subsidiaries...", "title_hi": "डिमर्जर न्यूज़: स्टॉक ₹100 से नीचे! एनसीएलटी ने डेल्टा कॉर्प की व्यवसाय विभाजन योजना को मंजूरी दी - विवरण", "summary_hi": "डिमर्जर समाचार: एनसीएलटी की मुंबई पीठ ने डेल्टा कॉर्प की डिमर्जर योजना को मंजूरी दे दी है। डेल्टा कॉर्प डिमर्जर योजना में अपने मौजूदा व्यवसाय को दो अलग-अलग संस्थाओं में अलग करना और इसकी सहायक कंपनियों में से एक का विलय करना शामिल है...", "speech_hi": "ध्यान दें! कॉर्पोरेट एक्शन अलर्ट! डिमर्जर न्यूज़: स्टॉक ₹100 से नीचे! एनसीएलटी ने डेल्टा कॉर्प की व्यवसाय विभाजन योजना को मंजूरी दी - विवरण. डिमर्जर समाचार: एनसीएलटी की मुंबई पीठ ने डेल्टा कॉर्प की डिमर्जर योजना को मंजूरी दे दी है। डेल्टा कॉर्प डिमर्जर योजना में अपने मौजूदा व्यवसाय को दो अलग-अलग संस्थाओं में अलग करना और इसकी सहायक कंपनियों में से एक का विलय करना शामिल है...", "speech_en": "Attention! Corporate Action Alert! Demerger News: Stock below ₹100! NCLT approves business split plan of Delta Corp - details. Demerger News: The Mumbai bench of NCLT has approved the demerger plan of Delta Corp. Delta Corp demerger plan involves separating its existing business into two different entities and merge one of its subsidiaries...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/demerger-news-stock-below-rs-100-nclt-approves-business-split-plan-of-delta-corp-details-11797910341526.html", "pub_ts": 1797911005.0, "pub_display": "22-Dec 09:13", "dhan_url": "", "tv_url": "", "audio_hi": "audio/effb44629781_hi.mp3", "audio_en": "audio/effb44629781_en.mp3"}, {"id": "38a0c22a05aa", "category": "COMMODITY", "is_urgent": false, "tags": ["COMMODITY", "GOLD"], "symbol": "", "title_en": "Gold Price Forecast: XAU/USD looks vulnerable to further fall below $3,600", "summary_en": "", "title_hi": "सोने की कीमत का पूर्वानुमान: XAU/USD के $3,600 से नीचे गिरने की आशंका है", "summary_hi": "", "speech_hi": "कमोडिटी अपडेट। सोने की कीमत का पूर्वानुमान: XAU/USD के $3,600 से नीचे गिरने की आशंका है", "speech_en": "Commodity update. Gold Price Forecast: XAU/USD looks vulnerable to further fall below $3,600", "source": "FXStreet", "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxPcXpfWnZpb2tPYlF0aVVMaHFRSTNLV19YUWFNVm1SUWptcTZfVjdfbmpiSjhHeG0zcVZsLThmVFBXdGlvazF6dTF0UUw3YVZfZ2JIRGFlVTdiT3p1eVhPNndTU0VjZFZvdFViWU5BenVMbXZVWjdBckJaZ3dUUDhkWDhKUjUzcjZ3RjVRX2F2bUpxWllRQXhNQWpTTDVwRGVHV21uYXpMM3BFRFhsQ2xDczZOT0dXNWlOUXA4?oc=5", "pub_ts": 1797910958.0, "pub_display": "22-Dec 09:12", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "4f7b7d344abd", "category": "COMMODITY", "is_urgent": false, "tags": ["COMMODITY", "GOLD"], "symbol": "", "title_en": "Gold Rate Today in India, 22 Dec 2026 - Live 18K, 22K & 24K Gold Prices", "summary_en": "", "title_hi": "भारत में आज सोने का भाव, 22 दिसंबर 2026 - लाइव 18 कैरेट, 22 कैरेट और 24 कैरेट सोने की कीमतें", "summary_hi": "", "speech_hi": "कमोडिटी अपडेट। भारत में आज सोने का भाव, 22 दिसंबर 2026 - लाइव 18 कैरेट, 22 कैरेट और 24 कैरेट सोने की कीमतें", "speech_en": "Commodity update. Gold Rate Today in India, 22 Dec 2026 - Live 18K, 22K & 24K Gold Prices", "source": "Kotak Neo", "link": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9oS1doakpSUWg2blRCZGtNeWp5UXFadUo5cVZtTzd5bzBsdHNnUHlsTG9KVEN5UGVMaENmNVNDSGxrVmVLaHgtYWRPeEE?oc=5", "pub_ts": 1797910642.0, "pub_display": "22-Dec 09:07", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "e06db4dec67b", "category": "MACRO", "is_urgent": false, "tags": ["LEGAL/SEBI"], "symbol": "", "title_en": "Acko files IPO papers to raise ₹1,250 cr through fresh issue; Lightspeed, Amazon among sellers", "summary_en": "Digital insurer Acko Technology & Services has filed draft IPO papers with SEBI, comprising a fresh issue of up to ₹1,250 crore and an OFS of 1.9 crore shares. The company is targeting a valuation of around $2...", "title_hi": "एको ने नए इश्यू के जरिए ₹1,250 करोड़ जुटाने के लिए आईपीओ दस्तावेज दाखिल किए; विक्रेताओं में लाइटस्पीड, अमेज़न", "summary_hi": "डिजिटल बीमाकर्ता एको टेक्नोलॉजी एंड सर्विसेज ने सेबी के पास ड्राफ्ट आईपीओ दस्तावेज दाखिल किए हैं, जिसमें ₹1,250 करोड़ तक का नया इश्यू और 1.9 करोड़ शेयरों का ओएफएस शामिल है। कंपनी लगभग 2 डॉलर के मूल्यांकन का लक्ष्य रख रही है...", "speech_hi": "मार्केट अपडेट। एको ने नए इश्यू के जरिए ₹1,250 करोड़ जुटाने के लिए आईपीओ दस्तावेज दाखिल किए; विक्रेताओं में लाइटस्पीड, अमेज़न. डिजिटल बीमाकर्ता एको टेक्नोलॉजी एंड सर्विसेज ने सेबी के पास ड्राफ्ट आईपीओ दस्तावेज दाखिल किए हैं, जिसमें ₹1,250 करोड़ तक का नया इश्यू और 1.9 करोड़ शेयरों का ओएफएस शामिल है। कंपनी लगभग 2 डॉलर के मूल्यांकन का लक्ष्य रख रही है...", "speech_en": "Market update. Acko files IPO papers to raise ₹1,250 cr through fresh issue; Lightspeed, Amazon among sellers. Digital insurer Acko Technology & Services has filed draft IPO papers with SEBI, comprising a fresh issue of up to ₹1,250 crore and an OFS of 1.9 crore shares. The company is targeting a valuation of around $2...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/acko-files-ipo-papers-drhp-to-raise-funds-fresh-issue-ofs-lightspeed-amazon-among-sellers-20058571.htm", "pub_ts": 1797910324.0, "pub_display": "22-Dec 09:02", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "0e88acea98e3", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "SBIN", "title_en": "Sagar Defence IPO opens for subscription: Brokerages flag rich valuation, see long-term potential", "summary_en": "Sagar Defence Engineering's ₹3,409.50 crore IPO opens for subscription on December 22. While SBI Securities has recommended subscribing to the issue, citing long-term growth potential, Elara Capital has assigned a...", "title_hi": "सागर डिफेंस आईपीओ सदस्यता के लिए खुला: ब्रोकरेज ने समृद्ध मूल्यांकन पर प्रकाश डाला, दीर्घकालिक संभावनाएं देखें", "summary_hi": "सागर डिफेंस इंजीनियरिंग का ₹3,409.50 करोड़ का आईपीओ 22 दिसंबर को सब्सक्रिप्शन के लिए खुलेगा। जबकि एसबीआई सिक्योरिटीज ने दीर्घकालिक विकास क्षमता का हवाला देते हुए इश्यू की सदस्यता लेने की सिफारिश की है, एलारा कैपिटल ने...", "speech_hi": "मार्केट अपडेट। सागर डिफेंस आईपीओ सदस्यता के लिए खुला: ब्रोकरेज ने समृद्ध मूल्यांकन पर प्रकाश डाला, दीर्घकालिक संभावनाएं देखें. सागर डिफेंस इंजीनियरिंग का ₹3,409.50 करोड़ का आईपीओ 22 दिसंबर को सब्सक्रिप्शन के लिए खुलेगा। जबकि एसबीआई सिक्योरिटीज ने दीर्घकालिक विकास क्षमता का हवाला देते हुए इश्यू की सदस्यता लेने की सिफारिश की है, एलारा कैपिटल ने...", "speech_en": "Market update. Sagar Defence IPO opens for subscription: Brokerages flag rich valuation, see long-term potential. Sagar Defence Engineering's ₹3,409.50 crore IPO opens for subscription on December 22. While SBI Securities has recommended subscribing to the issue, citing long-term growth potential, Elara Capital has assigned a...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/sagar-defence-ipo-subscription-opens-today-check-gmp-price-band-brokerages-flag-rich-valuation-see-long-term-potential-20058514.htm", "pub_ts": 1797910308.0, "pub_display": "22-Dec 09:01", "dhan_url": "https://tv.dhan.co/?symbol=NSEE3045%3ASTATE%20BANK%20OF%20INDIA", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3ASBIN", "audio_hi": "", "audio_en": ""}, {"id": "c4e835699f2b", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Ircon dividend: Railway PSU to announce 1st interim cash reward of FY27 soon; check meeting date", "summary_en": "Ircon dividend: Ircon International’s board is set to consider an interim dividend for FY27. The railway PSU stock has fallen over 40 per cent so far in 2026", "title_hi": "इरकॉन लाभांश: रेलवे पीएसयू जल्द ही FY27 के पहले अंतरिम नकद पुरस्कार की घोषणा करेगा; मीटिंग की तारीख जांचें", "summary_hi": "इरकॉन लाभांश: इरकॉन इंटरनेशनल का बोर्ड FY27 के लिए अंतरिम लाभांश पर विचार करने के लिए तैयार है। 2026 में अब तक रेलवे पीएसयू स्टॉक 40 प्रतिशत से अधिक गिर गया है", "speech_hi": "पॉज़िटिव खबर। इरकॉन लाभांश: रेलवे पीएसयू जल्द ही FY27 के पहले अंतरिम नकद पुरस्कार की घोषणा करेगा; मीटिंग की तारीख जांचें. इरकॉन लाभांश: इरकॉन इंटरनेशनल का बोर्ड FY27 के लिए अंतरिम लाभांश पर विचार करने के लिए तैयार है। 2026 में अब तक रेलवे पीएसयू स्टॉक 40 प्रतिशत से अधिक गिर गया है", "speech_en": "Positive news. Ircon dividend: Railway PSU to announce 1st interim cash reward of FY27 soon; check meeting date. Ircon dividend: Ircon International’s board is set to consider an interim dividend for FY27. The railway PSU stock has fallen over 40 per cent so far in 2026", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/ircon-dividend-railway-psu-to-announce-1st-interim-cash-reward-of-fy27-soon-check-meeting-date-11797908887852.html", "pub_ts": 1797910297.0, "pub_display": "22-Dec 09:01", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "c87c0b18a5c8", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Bank of India among 3 Nifty 500 stocks that closed below VWAP", "summary_en": "VWAP represents the average price at which a stock traded during the day, weighted by trading volume.", "title_hi": "VWAP से नीचे बंद होने वाले 3 निफ्टी 500 शेयरों में बैंक ऑफ इंडिया भी शामिल है", "summary_hi": "VWAP उस औसत कीमत का प्रतिनिधित्व करता है जिस पर दिन के दौरान किसी स्टॉक का कारोबार होता है, जो ट्रेडिंग वॉल्यूम के आधार पर भारित होता है।", "speech_hi": "मार्केट अपडेट। VWAP से नीचे बंद होने वाले 3 निफ्टी 500 शेयरों में बैंक ऑफ इंडिया भी शामिल है. VWAP उस औसत कीमत का प्रतिनिधित्व करता है जिस पर दिन के दौरान किसी स्टॉक का कारोबार होता है, जो ट्रेडिंग वॉल्यूम के आधार पर भारित होता है।", "speech_en": "Market update. Bank of India among 3 Nifty 500 stocks that closed below VWAP. VWAP represents the average price at which a stock traded during the day, weighted by trading volume.", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/stocks/news/bank-of-india-among-3-nifty-500-stocks-that-closed-below-vwap/slideshow/136937879.cms", "pub_ts": 1797910107.0, "pub_display": "22-Dec 08:58", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "b0217c0f6503", "category": "MACRO", "is_urgent": false, "tags": ["ORDER/DEAL"], "symbol": "", "title_en": "Hong Kong Orders Brokers to Patch Defenses After Suspected Hacks", "summary_en": "Hong Kong’s financial regulator ordered firms to strengthen their cybersecurity defenses by Thursday after a series of unauthorized trades exposed potential vulnerabilities in their systems.", "title_hi": "संदिग्ध हैकिंग के बाद हांगकांग ने दलालों को सुरक्षा व्यवस्था में पैच लगाने का आदेश दिया", "summary_hi": "हांगकांग के वित्तीय नियामक ने कंपनियों को अनधिकृत व्यापारों की एक श्रृंखला के बाद उनके सिस्टम में संभावित कमजोरियों को उजागर करने के बाद गुरुवार तक अपनी साइबर सुरक्षा सुरक्षा को मजबूत करने का आदेश दिया।", "speech_hi": "मार्केट अपडेट। संदिग्ध हैकिंग के बाद हांगकांग ने दलालों को सुरक्षा व्यवस्था में पैच लगाने का आदेश दिया. हांगकांग के वित्तीय नियामक ने कंपनियों को अनधिकृत व्यापारों की एक श्रृंखला के बाद उनके सिस्टम में संभावित कमजोरियों को उजागर करने के बाद गुरुवार तक अपनी साइबर सुरक्षा सुरक्षा को मजबूत करने का आदेश दिया।", "speech_en": "Market update. Hong Kong Orders Brokers to Patch Defenses After Suspected Hacks. Hong Kong’s financial regulator ordered firms to strengthen their cybersecurity defenses by Thursday after a series of unauthorized trades exposed potential vulnerabilities in their systems.", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/hong-kong-orders-brokers-to-patch-defenses-after-suspected-hacks-11797909995799.html", "pub_ts": 1797909995.0, "pub_display": "22-Dec 08:56", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "50cd9dd3a7a6", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "NSE shares rise 47% against IPO price, HDFC Securities sees 15% more gains | Check target price, returns", "summary_en": "NSE shares: The brokerage believes NSE deserves a valuation premium over BSE, supported by its dominant market position, diversified revenue streams, superior margins and strong balance sheet.", "title_hi": "आईपीओ मूल्य के मुकाबले एनएसई के शेयर 47% बढ़े, एचडीएफसी सिक्योरिटीज में 15% अधिक लाभ देखा गया | लक्ष्य मूल्य, रिटर्न की जाँच करें", "summary_hi": "एनएसई शेयर: ब्रोकरेज का मानना ​​​​है कि एनएसई बीएसई पर एक मूल्यांकन प्रीमियम का हकदार है, जो इसकी प्रमुख बाजार स्थिति, विविध राजस्व धाराओं, बेहतर मार्जिन और मजबूत बैलेंस शीट द्वारा समर्थित है।", "speech_hi": "पॉज़िटिव खबर। आईपीओ मूल्य के मुकाबले एनएसई के शेयर 47% बढ़े, एचडीएफसी सिक्योरिटीज में 15% अधिक लाभ देखा गया | लक्ष्य मूल्य, रिटर्न की जाँच करें. एनएसई शेयर: ब्रोकरेज का मानना ​​​​है कि एनएसई बीएसई पर एक मूल्यांकन प्रीमियम का हकदार है, जो इसकी प्रमुख बाजार स्थिति, विविध राजस्व धाराओं, बेहतर मार्जिन और मजबूत बैलेंस शीट द्वारा समर्थित है।", "speech_en": "Positive news. NSE shares rise 47% against IPO price, HDFC Securities sees 15% more gains | Check target price, returns. NSE shares: The brokerage believes NSE deserves a valuation premium over BSE, supported by its dominant market position, diversified revenue streams, superior margins and strong balance sheet.", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/nse-shares-rise-47-against-ipo-price-hdfc-securities-sees-15-more-gains-check-target-price-returns-11797908027568.html", "pub_ts": 1797909809.0, "pub_display": "22-Dec 08:53", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "d7e0afdd27c1", "category": "CORPORATE_ACTION", "is_urgent": true, "tags": ["SPLIT/DEMERGER", "CORP ACTION"], "symbol": "VEDL", "title_en": "Vedanta Aluminium share buyback: Anil Agarwal's company to announce first-ever repurchase after demerger today", "summary_en": "Vedanta Aluminium share buyback: The board of Vedanta Aluminium Metal will meet today to announce first-ever share buyback or share repurchase today after demerger.&nbsp;", "title_hi": "वेदांता एल्युमीनियम शेयर बायबैक: अनिल अग्रवाल की कंपनी आज डीमर्जर के बाद पहली बार पुनर्खरीद की घोषणा करेगी", "summary_hi": "वेदांता एल्युमीनियम शेयर बायबैक: वेदांता एल्युमीनियम मेटल का बोर्ड आज बैठक करेगा और डीमर्जर के बाद पहली बार शेयर बायबैक या शेयर पुनर्खरीद की घोषणा करेगा।", "speech_hi": "ध्यान दें! कॉर्पोरेट एक्शन अलर्ट! VEDL के लिए वेदांता एल्युमीनियम शेयर बायबैक: अनिल अग्रवाल की कंपनी आज डीमर्जर के बाद पहली बार पुनर्खरीद की घोषणा करेगी", "speech_en": "Attention! Corporate Action Alert! VEDL: Vedanta Aluminium share buyback: Anil Agarwal's company to announce first-ever repurchase after demerger today", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/vedanta-aluminium-share-buyback-anil-agarwals-company-to-announce-first-ever-repurchase-after-demerger-today-11797909231756.html", "pub_ts": 1797909562.0, "pub_display": "22-Dec 08:49", "dhan_url": "https://tv.dhan.co/?symbol=NSEE3063%3AVEDANTA", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AVEDL", "audio_hi": "", "audio_en": ""}, {"id": "9bcc4ef0bfc7", "category": "MACRO", "is_urgent": true, "tags": ["TRUMP"], "symbol": "", "title_en": "Oil Steadies With Ship Attacks and Trump-Eisenkot Meet in Focus", "summary_en": "", "title_hi": "जहाज़ हमलों से तेल की स्थिरता और ट्रम्प-ईसेनकोट बैठक फोकस में है", "summary_hi": "", "speech_hi": "मार्केट अपडेट। जहाज़ हमलों से तेल की स्थिरता और ट्रम्प-ईसेनकोट बैठक फोकस में है", "speech_en": "Market update. Oil Steadies With Ship Attacks and Trump-Eisenkot Meet in Focus", "source": "Bloomberg.com", "link": "https://news.google.com/rss/articles/CBMingFBVV95cUxPZ1EtZ1dmRjRzeWZ0aFdPSk1JT1Q2REY1c3FjdWlWYWVHbXozck5iMENtb1ItdHlCZHBTeTA4ZnpISjFwdWZyZWh3OTVjajFFWF9EdEswZll3bDJtMGhnY2JFQkFzOWV6clpZSXpNQnlvclR6MmNsYXVQNTdHbU9pM2pucVh3NE13MkZENUQtaG9Mam41Q0VhNm0zQV9hQQ?oc=5", "pub_ts": 1797909240.0, "pub_display": "22-Dec 08:44", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "ea55633e5426", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "​Negative Breakout: These 4 stocks closed below their 200-DMAs", "summary_en": "Trading below the 200 DMA is generally considered a negative signal", "title_hi": "​नकारात्मक ब्रेकआउट: ये 4 स्टॉक अपने 200-डीएमए से नीचे बंद हुए", "summary_hi": "200 डीएमए से नीचे व्यापार करना आम तौर पर एक नकारात्मक संकेत माना जाता है", "speech_hi": "मार्केट अपडेट। ​नकारात्मक ब्रेकआउट: ये 4 स्टॉक अपने 200-डीएमए से नीचे बंद हुए. 200 डीएमए से नीचे व्यापार करना आम तौर पर एक नकारात्मक संकेत माना जाता है", "speech_en": "Market update. ​Negative Breakout: These 4 stocks closed below their 200-DMAs. Trading below the 200 DMA is generally considered a negative signal", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/stocks/news/negative-breakout-these-4-stocks-closed-below-their-200-dmas/slideshow/136937562.cms", "pub_ts": 1797909092.0, "pub_display": "22-Dec 08:41", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "2a4a1804e74c", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Oswal Cables fixes IPO price band at ₹100-106 per share; issue to open on December 28", "summary_en": "Oswal Cables has set a price band of ₹100-106 per share for its ₹435-crore IPO, which will open on December 28. The offering comprises a fresh issue of ₹300 crore and an OFS of 1.27 crore shares by the promoter family.", "title_hi": "ओसवाल केबल्स ने आईपीओ का मूल्य दायरा ₹100-106 प्रति शेयर तय किया; इश्यू 28 दिसंबर को खुलेगा", "summary_hi": "ओसवाल केबल्स ने अपने ₹435 करोड़ के आईपीओ के लिए प्रति शेयर ₹100-106 का मूल्य बैंड निर्धारित किया है, जो 28 दिसंबर को खुलेगा। इस पेशकश में ₹300 करोड़ का ताज़ा इश्यू और प्रमोटर परिवार द्वारा 1.27 करोड़ शेयरों का ओएफएस शामिल है।", "speech_hi": "मार्केट अपडेट। ओसवाल केबल्स ने आईपीओ का मूल्य दायरा ₹100-106 प्रति शेयर तय किया; इश्यू 28 दिसंबर को खुलेगा. ओसवाल केबल्स ने अपने ₹435 करोड़ के आईपीओ के लिए प्रति शेयर ₹100-106 का मूल्य बैंड निर्धारित किया है, जो 28 दिसंबर को खुलेगा। इस पेशकश में ₹300 करोड़ का ताज़ा इश्यू और प्रमोटर परिवार द्वारा 1.27 करोड़ शेयरों का ओएफएस शामिल है।", "speech_en": "Market update. Oswal Cables fixes IPO price band at ₹100-106 per share; issue to open on December 28. Oswal Cables has set a price band of ₹100-106 per share for its ₹435-crore IPO, which will open on December 28. The offering comprises a fresh issue of ₹300 crore and an OFS of 1.27 crore shares by the promoter family.", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/oswal-cables-fixes-ipo-price-band-subscription-to-open-on-december-28-20058531.htm", "pub_ts": 1797908912.0, "pub_display": "22-Dec 08:38", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "7bd3a092b469", "category": "MACRO", "is_urgent": false, "tags": ["ORDER/DEAL"], "symbol": "", "title_en": "GQG sells Adani Group stocks worth nearly ₹40,000 crore; Check its other India holdings", "summary_en": "In its GQG Partners Emerging Markets Equity UCITS Fund, India now ranks fourth in the country allocation pecking order as of October 31, trailing South Korea (17.75%), Taiwan (17.05%), and Brazil (13.12%).", "title_hi": "GQG ने अडानी समूह के लगभग ₹40,000 करोड़ के शेयर बेचे; इसकी अन्य भारतीय होल्डिंग्स की जाँच करें", "summary_hi": "अपने जीक्यूजी पार्टनर्स इमर्जिंग मार्केट्स इक्विटी यूसीआईटीएस फंड में, भारत अब दक्षिण कोरिया (17.75%), ताइवान (17.05%) और ब्राजील (13.12%) को पीछे छोड़ते हुए 31 अक्टूबर तक देश के आवंटन क्रम में चौथे स्थान पर है।", "speech_hi": "मार्केट अपडेट। GQG ने अडानी समूह के लगभग ₹40,000 करोड़ के शेयर बेचे; इसकी अन्य भारतीय होल्डिंग्स की जाँच करें. अपने जीक्यूजी पार्टनर्स इमर्जिंग मार्केट्स इक्विटी यूसीआईटीएस फंड में, भारत अब दक्षिण कोरिया (17.75%), ताइवान (17.05%) और ब्राजील (13.12%) को पीछे छोड़ते हुए 31 अक्टूबर तक देश के आवंटन क्रम में चौथे स्थान पर है।", "speech_en": "Market update. GQG sells Adani Group stocks worth nearly ₹40,000 crore; Check its other India holdings. In its GQG Partners Emerging Markets Equity UCITS Fund, India now ranks fourth in the country allocation pecking order as of October 31, trailing South Korea (17.75%), Taiwan (17.05%), and Brazil (13.12%).", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/gqg-selling-adani-group-stocks-nearly-40000-crore-current-portfolio-look-india-holdings-adani-itc-jsw-share-price-20058534.htm", "pub_ts": 1797908755.0, "pub_display": "22-Dec 08:35", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "0153e9cd0206", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Amazon-backed Indian insurer Acko seeks $135 million in IPO issue", "summary_en": "Aiming to join India’s busy IPO market, Acko has submitted draft papers for a planned early 2027 listing on the BSE and NSE. The offering would raise 12.5 billion rupees through new shares and include sales of up to...", "title_hi": "अमेज़न समर्थित भारतीय बीमा कंपनी एको आईपीओ इश्यू में 135 मिलियन डॉलर की मांग कर रही है", "summary_hi": "भारत के व्यस्त आईपीओ बाजार में शामिल होने का लक्ष्य रखते हुए, एको ने बीएसई और एनएसई पर 2027 की शुरुआत में सूचीबद्ध होने की योजना के लिए ड्राफ्ट पेपर जमा किए हैं। इस पेशकश से नए शेयरों के जरिए 12.5 अरब रुपये जुटाए जाएंगे और इसमें 12.5 अरब रुपये तक की बिक्री शामिल होगी...", "speech_hi": "मार्केट अपडेट। अमेज़न समर्थित भारतीय बीमा कंपनी एको आईपीओ इश्यू में 135 मिलियन डॉलर की मांग कर रही है. भारत के व्यस्त आईपीओ बाजार में शामिल होने का लक्ष्य रखते हुए, एको ने बीएसई और एनएसई पर 2027 की शुरुआत में सूचीबद्ध होने की योजना के लिए ड्राफ्ट पेपर जमा किए हैं। इस पेशकश से नए शेयरों के जरिए 12.5 अरब रुपये जुटाए जाएंगे और इसमें 12.5 अरब रुपये तक की बिक्री शामिल होगी...", "speech_en": "Market update. Amazon-backed Indian insurer Acko seeks $135 million in IPO issue. Aiming to join India’s busy IPO market, Acko has submitted draft papers for a planned early 2027 listing on the BSE and NSE. The offering would raise 12.5 billion rupees through new shares and include sales of up to...", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/ipos/fpos/amazon-backed-indian-insurer-acko-seeks-135-million-in-ipo-issue/articleshow/136937325.cms", "pub_ts": 1797908572.0, "pub_display": "22-Dec 08:32", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "ef3ddda5ba30", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "IPO boom may hit ₹2 trillion in 2027, minus mega deals", "summary_en": "The IPO market could raise more than ₹2 trillion in 2027, breaking another record despite expectations of less mega listings. Bankers expect smaller, profitable companies to drive fundraising as investors become more...", "title_hi": "आईपीओ बूम 2027 में ₹2 ट्रिलियन तक पहुंच सकता है, मेगा डील को छोड़कर", "summary_hi": "कम मेगा लिस्टिंग की उम्मीदों के बावजूद आईपीओ बाजार 2027 में ₹2 ट्रिलियन से अधिक जुटा सकता है, जो एक और रिकॉर्ड तोड़ देगा। बैंकरों को उम्मीद है कि निवेशक अधिक होने के कारण छोटी, लाभदायक कंपनियाँ धन उगाही करेंगी...", "speech_hi": "मार्केट अपडेट। आईपीओ बूम 2027 में ₹2 ट्रिलियन तक पहुंच सकता है, मेगा डील को छोड़कर. कम मेगा लिस्टिंग की उम्मीदों के बावजूद आईपीओ बाजार 2027 में ₹2 ट्रिलियन से अधिक जुटा सकता है, जो एक और रिकॉर्ड तोड़ देगा। बैंकरों को उम्मीद है कि निवेशक अधिक होने के कारण छोटी, लाभदायक कंपनियाँ धन उगाही करेंगी...", "speech_en": "Market update. IPO boom may hit ₹2 trillion in 2027, minus mega deals. The IPO market could raise more than ₹2 trillion in 2027, breaking another record despite expectations of less mega listings. Bankers expect smaller, profitable companies to drive fundraising as investors become more...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/ipo/ipo-boom-may-hit-2-trillion-in-2027-minus-mega-deals-11797576855766.html", "pub_ts": 1797908428.0, "pub_display": "22-Dec 08:30", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "4e5bc393d324", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Motilal Oswal bullish on 'Hospitality'; prefers Indian Hotels, Lemon Tree", "summary_en": "Strong event calendar and favourable supply dynamics likely to drive growth for the hospitality sector, says Motilal Oswal Wealth Management Research Desk.", "title_hi": "मोतीलाल ओसवाल 'आतिथ्य' पर उत्साहित; भारतीय होटल, लेमन ट्री को प्राथमिकता देते हैं", "summary_hi": "मोतीलाल ओसवाल वेल्थ मैनेजमेंट रिसर्च डेस्क का कहना है कि मजबूत इवेंट कैलेंडर और अनुकूल आपूर्ति गतिशीलता से आतिथ्य क्षेत्र के विकास में तेजी आने की संभावना है।", "speech_hi": "पॉज़िटिव खबर। मोतीलाल ओसवाल 'आतिथ्य' पर उत्साहित; भारतीय होटल, लेमन ट्री को प्राथमिकता देते हैं. मोतीलाल ओसवाल वेल्थ मैनेजमेंट रिसर्च डेस्क का कहना है कि मजबूत इवेंट कैलेंडर और अनुकूल आपूर्ति गतिशीलता से आतिथ्य क्षेत्र के विकास में तेजी आने की संभावना है।", "speech_en": "Positive news. Motilal Oswal bullish on 'Hospitality'; prefers Indian Hotels, Lemon Tree. Strong event calendar and favourable supply dynamics likely to drive growth for the hospitality sector, says Motilal Oswal Wealth Management Research Desk.", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/motilal-oswal-bullish-on-hospitality-prefers-indian-hotels-lemon-tree-126122200101_1.html", "pub_ts": 1797908043.0, "pub_display": "22-Dec 08:24", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "51ca9056443f", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "HAL", "title_en": "Kotak Neo raises HAL target price; 'Buy' rating on Alivus Life; here's why", "summary_en": "Shrikant Chouhan, Head of Equity Research at Kotak Neo expects 19% adjusted EPS CAGR over FY26-29E for Alivus Life driven by steady API growth, 2x CDMO expansion and improving operating efficiencies.", "title_hi": "कोटक नियो ने एचएएल का लक्ष्य मूल्य बढ़ाया; एलिवस लाइफ पर 'खरीदें' रेटिंग; उसकी वजह यहाँ है", "summary_hi": "कोटक नियो में इक्विटी रिसर्च के प्रमुख श्रीकांत चौहान को उम्मीद है कि स्थिर एपीआई वृद्धि, 2x सीडीएमओ विस्तार और परिचालन क्षमता में सुधार के कारण एलिवस लाइफ के लिए FY26-29E में 19% समायोजित ईपीएस सीएजीआर होगा।", "speech_hi": "पॉज़िटिव खबर। HAL — कोटक नियो ने एचएएल का लक्ष्य मूल्य बढ़ाया; एलिवस लाइफ पर 'खरीदें' रेटिंग; उसकी वजह यहाँ है. कोटक नियो में इक्विटी रिसर्च के प्रमुख श्रीकांत चौहान को उम्मीद है कि स्थिर एपीआई वृद्धि, 2x सीडीएमओ विस्तार और परिचालन क्षमता में सुधार के कारण एलिवस लाइफ के लिए FY26-29E में 19% समायोजित ईपीएस सीएजीआर होगा।", "speech_en": "Positive news. HAL: Kotak Neo raises HAL target price; 'Buy' rating on Alivus Life; here's why. Shrikant Chouhan, Head of Equity Research at Kotak Neo expects 19% adjusted EPS CAGR over FY26-29E for Alivus Life driven by steady API growth, 2x CDMO expansion and improving operating efficiencies.", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/kotak-neo-raises-hal-target-price-buy-rating-on-alivus-life-here-s-why-126122200094_1.html", "pub_ts": 1797907614.0, "pub_display": "22-Dec 08:16", "dhan_url": "https://tv.dhan.co/?symbol=NSEE2303%3AHINDUSTAN%20AERONAUTICS", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AHAL", "audio_hi": "", "audio_en": ""}, {"id": "5995fb66c5bd", "category": "NEGATIVE", "is_urgent": true, "tags": [], "symbol": "", "title_en": "US markets today: Why did Anthropic stock plunge 4% while Nvidia, Broadcom and other AI stocks rallied? Explained", "summary_en": "US markets today: Nvidia stock edged higher, while Broadcom, Alphabet and Meta also advanced. Alphabet stock gained nearly 4%, Meta stock rose 2.7%, and Microsoft stock climbed 2.4%, reflecting renewed investor...", "title_hi": "अमेरिकी बाजार आज: एंथ्रोपिक स्टॉक में 4% की गिरावट क्यों आई जबकि एनवीडिया, ब्रॉडकॉम और अन्य एआई शेयरों में तेजी आई? समझाया", "summary_hi": "अमेरिकी बाजार आज: एनवीडिया स्टॉक में बढ़त हुई, जबकि ब्रॉडकॉम, अल्फाबेट और मेटा भी आगे बढ़े। अल्फाबेट स्टॉक में लगभग 4% की वृद्धि हुई, मेटा स्टॉक में 2.7% की वृद्धि हुई, और माइक्रोसॉफ्ट स्टॉक में 2.4% की वृद्धि हुई, जो नए निवेशक को दर्शाता है...", "speech_hi": "सावधान! बड़ी बुरी खबर अलर्ट! अमेरिकी बाजार आज: एंथ्रोपिक स्टॉक में 4% की गिरावट क्यों आई जबकि एनवीडिया, ब्रॉडकॉम और अन्य एआई शेयरों में तेजी आई? समझाया. अमेरिकी बाजार आज: एनवीडिया स्टॉक में बढ़त हुई, जबकि ब्रॉडकॉम, अल्फाबेट और मेटा भी आगे बढ़े। अल्फाबेट स्टॉक में लगभग 4% की वृद्धि हुई, मेटा स्टॉक में 2.7% की वृद्धि हुई, और माइक्रोसॉफ्ट स्टॉक में 2.4% की वृद्धि हुई, जो नए निवेशक को दर्शाता है...", "speech_en": "Warning! Urgent negative alert! US markets today: Why did Anthropic stock plunge 4% while Nvidia, Broadcom and other AI stocks rallied? Explained. US markets today: Nvidia stock edged higher, while Broadcom, Alphabet and Meta also advanced. Alphabet stock gained nearly 4%, Meta stock rose 2.7%, and Microsoft stock climbed 2.4%, reflecting renewed investor...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/us-markets-today-why-did-anthropic-stock-plunge-4-while-nvidia-broadcom-and-other-ai-stocks-rallied-explained-11797905366888.html", "pub_ts": 1797907477.0, "pub_display": "22-Dec 08:14", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "48dcada0a678", "category": "MACRO", "is_urgent": false, "tags": ["CENTRAL BANK"], "symbol": "", "title_en": "Bond traders keep their guard up for testing January", "summary_en": "Treasury traders will closely track next month’s inflation and employment data to determine whether yields can stay near five percent. With inflation still above the Federal Reserve’s two percent goal, markets are...", "title_hi": "बांड व्यापारी जनवरी के परीक्षण के लिए सतर्क रहते हैं", "summary_hi": "ट्रेजरी व्यापारी अगले महीने की मुद्रास्फीति और रोजगार डेटा पर बारीकी से नज़र रखेंगे ताकि यह निर्धारित किया जा सके कि पैदावार पाँच प्रतिशत के करीब रह सकती है या नहीं। मुद्रास्फीति अभी भी फेडरल रिजर्व के दो प्रतिशत लक्ष्य से ऊपर है, बाजार...", "speech_hi": "मार्केट अपडेट। बांड व्यापारी जनवरी के परीक्षण के लिए सतर्क रहते हैं. ट्रेजरी व्यापारी अगले महीने की मुद्रास्फीति और रोजगार डेटा पर बारीकी से नज़र रखेंगे ताकि यह निर्धारित किया जा सके कि पैदावार पाँच प्रतिशत के करीब रह सकती है या नहीं। मुद्रास्फीति अभी भी फेडरल रिजर्व के दो प्रतिशत लक्ष्य से ऊपर है, बाजार...", "speech_en": "Market update. Bond traders keep their guard up for testing January. Treasury traders will closely track next month’s inflation and employment data to determine whether yields can stay near five percent. With inflation still above the Federal Reserve’s two percent goal, markets are...", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/us-stocks/news/bond-traders-keep-their-guard-up-for-testing-january/articleshow/136937057.cms", "pub_ts": 1797907465.0, "pub_display": "22-Dec 08:14", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "fcc7e94f461a", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "OYO share price up 16% from IPO level of ₹13; expert recommends 'Buy' rating for 46% upside", "summary_en": "OYO share price target: Stock market expert Pradip Halder has recommended buy rating OYO Hotels shares for a target of ₹22. OYO IPO issue price was ₹13.", "title_hi": "OYO के शेयर की कीमत ₹13 के IPO स्तर से 16% बढ़ी; विशेषज्ञ 46% अधिक के लिए 'खरीदें' रेटिंग की अनुशंसा करते हैं", "summary_hi": "OYO शेयर मूल्य लक्ष्य: शेयर बाजार विशेषज्ञ प्रदीप हलदर ने ₹22 के लक्ष्य के लिए रेटिंग वाले OYO होटल्स के शेयर खरीदने की सलाह दी है। OYO IPO का निर्गम मूल्य ₹13 था।", "speech_hi": "पॉज़िटिव खबर। OYO के शेयर की कीमत ₹13 के IPO स्तर से 16% बढ़ी; विशेषज्ञ 46% अधिक के लिए 'खरीदें' रेटिंग की अनुशंसा करते हैं. OYO शेयर मूल्य लक्ष्य: शेयर बाजार विशेषज्ञ प्रदीप हलदर ने ₹22 के लक्ष्य के लिए रेटिंग वाले OYO होटल्स के शेयर खरीदने की सलाह दी है। OYO IPO का निर्गम मूल्य ₹13 था।", "speech_en": "Positive news. OYO share price up 16% from IPO level of ₹13; expert recommends 'Buy' rating for 46% upside. OYO share price target: Stock market expert Pradip Halder has recommended buy rating OYO Hotels shares for a target of ₹22. OYO IPO issue price was ₹13.", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/stock-market-news/oyo-share-price-up-16-from-ipo-level-of-rs-13-expert-recommends-buy-rating-for-46-upside-11797906730498.html", "pub_ts": 1797907358.0, "pub_display": "22-Dec 08:12", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "8c4a346ec836", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "VEDL", "title_en": "Stocks to watch: BEML, HCLTech, Vedanta, Allcargo Global, Crystal Crop", "summary_en": "Indian markets eye a positive start amid softer oil prices and overnight Wall Street gains. BEML, HCLTech, IIFL Finance, Vedanta, Cholamandalam Investment and Allcargo Global are among stocks in focus", "title_hi": "देखने लायक स्टॉक: बीईएमएल, एचसीएलटेक, वेदांता, ऑलकार्गो ग्लोबल, क्रिस्टल क्रॉप", "summary_hi": "तेल की नरम कीमतों और वॉल स्ट्रीट में रातोंरात बढ़त के बीच भारतीय बाजार सकारात्मक शुरुआत की उम्मीद कर रहे हैं। बीईएमएल, एचसीएलटेक, आईआईएफएल फाइनेंस, वेदांता, चोलामंडलम इन्वेस्टमेंट और ऑलकार्गो ग्लोबल फोकस वाले शेयरों में से हैं", "speech_hi": "पॉज़िटिव खबर। VEDL — देखने लायक स्टॉक: बीईएमएल, एचसीएलटेक, वेदांता, ऑलकार्गो ग्लोबल, क्रिस्टल क्रॉप. तेल की नरम कीमतों और वॉल स्ट्रीट में रातोंरात बढ़त के बीच भारतीय बाजार सकारात्मक शुरुआत की उम्मीद कर रहे हैं। बीईएमएल, एचसीएलटेक, आईआईएफएल फाइनेंस, वेदांता, चोलामंडलम इन्वेस्टमेंट और ऑलकार्गो ग्लोबल फोकस वाले शेयरों में से हैं", "speech_en": "Positive news. VEDL: Stocks to watch: BEML, HCLTech, Vedanta, Allcargo Global, Crystal Crop. Indian markets eye a positive start amid softer oil prices and overnight Wall Street gains. BEML, HCLTech, IIFL Finance, Vedanta, Cholamandalam Investment and Allcargo Global are among stocks in focus", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/stocks-to-watch-beml-hcltech-vedanta-allcargo-global-crystal-crop-126122200089_1.html", "pub_ts": 1797907117.0, "pub_display": "22-Dec 08:08", "dhan_url": "https://tv.dhan.co/?symbol=NSEE3063%3AVEDANTA", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AVEDL", "audio_hi": "", "audio_en": ""}, {"id": "c6e5cb467e2e", "category": "COMMODITY", "is_urgent": false, "tags": ["COMMODITY", "CRUDE"], "symbol": "", "title_en": "U.S. Crude Oil Inventories Expected to Fall Last Week; Refined Product Stocks Likely to Rise", "summary_en": "", "title_hi": "पिछले सप्ताह अमेरिकी कच्चे तेल की सूची में गिरावट की उम्मीद; रिफाइंड उत्पाद स्टॉक बढ़ने की संभावना", "summary_hi": "", "speech_hi": "कमोडिटी अपडेट। पिछले सप्ताह अमेरिकी कच्चे तेल की सूची में गिरावट की उम्मीद; रिफाइंड उत्पाद स्टॉक बढ़ने की संभावना", "speech_en": "Commodity update. U.S. Crude Oil Inventories Expected to Fall Last Week; Refined Product Stocks Likely to Rise", "source": "Sunsirs", "link": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE52UW5YV25scTNtU2Z1OFVfWXlQNzVEa2VjLVVkOUNSUVlxWWlXUlZHdjZLbzRjVEY0Uk1KLTJqWXpXLTNIVTNoUzl1Qktod0ZjZmIwX25ucG5UaXB2LXc?oc=5", "pub_ts": 1797907059.0, "pub_display": "22-Dec 08:07", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "2a1e9fec6d13", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Indian shares eye positive start, but caution persists with crude at $90", "summary_en": "The GIFT Nifty futures traded at 25,625 points at 7:46 a.m. IST, indicating a positive start for the benchmark Nifty 50, which closed at 25,562.55 on Monday.", "title_hi": "भारतीय शेयर सकारात्मक शुरुआत की उम्मीद कर रहे हैं, लेकिन 90 डॉलर पर कच्चे तेल को लेकर सावधानी बनी हुई है", "summary_hi": "गिफ्ट निफ्टी वायदा का कारोबार सुबह 7:46 बजे IST पर 25,625 अंक पर हुआ, जो बेंचमार्क निफ्टी 50 के लिए सकारात्मक शुरुआत का संकेत देता है, जो सोमवार को 25,562.55 पर बंद हुआ।", "speech_hi": "पॉज़िटिव खबर। भारतीय शेयर सकारात्मक शुरुआत की उम्मीद कर रहे हैं, लेकिन 90 डॉलर पर कच्चे तेल को लेकर सावधानी बनी हुई है. गिफ्ट निफ्टी वायदा का कारोबार सुबह 7:46 बजे IST पर 25,625 अंक पर हुआ, जो बेंचमार्क निफ्टी 50 के लिए सकारात्मक शुरुआत का संकेत देता है, जो सोमवार को 25,562.55 पर बंद हुआ।", "speech_en": "Positive news. Indian shares eye positive start, but caution persists with crude at $90. The GIFT Nifty futures traded at 25,625 points at 7:46 a.m. IST, indicating a positive start for the benchmark Nifty 50, which closed at 25,562.55 on Monday.", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/indian-shares-eye-positive-start-but-caution-persists-with-crude-at-90-11797906647642.html", "pub_ts": 1797906791.0, "pub_display": "22-Dec 08:03", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "8139733f816b", "category": "COMMODITY", "is_urgent": false, "tags": ["COMMODITY", "CRUDE"], "symbol": "", "title_en": "Sensex Falls 377 Points to 83,278 as PSU Banks, Pharma Stocks Drag and Crude Oil Near $90 Rattles Investors", "summary_en": "", "title_hi": "पीएसयू बैंकों, फार्मा शेयरों में गिरावट और कच्चे तेल के 90 डॉलर के करीब पहुंचने से सेंसेक्स 377 अंक गिरकर 83,278 पर आ गया।", "summary_hi": "", "speech_hi": "कमोडिटी अपडेट। पीएसयू बैंकों, फार्मा शेयरों में गिरावट और कच्चे तेल के 90 डॉलर के करीब पहुंचने से सेंसेक्स 377 अंक गिरकर 83,278 पर आ गया।", "speech_en": "Commodity update. Sensex Falls 377 Points to 83,278 as PSU Banks, Pharma Stocks Drag and Crude Oil Near $90 Rattles Investors", "source": "International Business Times Australia", "link": "https://news.google.com/rss/articles/CBMikwFBVV95cUxPSFJqeHBnSkQzN0lvQU5pSUpualN2cGtVRWdENlctYVRLcjlJbFlvRVhqSlYzbS1XbnFBQ1ZqR0ZKSEsxeFN6YmhTSkk5Ykc3aTg1VWZEOUR1a3hKZWF2LUNvWjVWdFVIT1B2UXMwQVNaT0NNREpaSGQ2UWo2akJvOW5xY2Z3ZzJJTlpJR0JwUzlRVVE?oc=5", "pub_ts": 1797906771.0, "pub_display": "22-Dec 08:02", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "4c8f6b162cca", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "China offered to facilitate US-North Korea summit: sources", "summary_en": "", "title_hi": "चीन ने अमेरिका-उत्तर कोरिया शिखर सम्मेलन को सुविधाजनक बनाने की पेशकश की: सूत्र", "summary_hi": "", "speech_hi": "मार्केट अपडेट। चीन ने अमेरिका-उत्तर कोरिया शिखर सम्मेलन को सुविधाजनक बनाने की पेशकश की: सूत्र", "speech_en": "Market update. China offered to facilitate US-North Korea summit: sources", "source": "NK News", "link": "https://news.google.com/rss/articles/CBMipgFBVV95cUxPYmtHb3prbC1xN0Zfd0pnSUhDX18zQlRoLXJuV1NkeW5fOUJBaW9pZ2xXczJWTGN0M2FRTmt0c1E5cGZ0RWJkUExPVDlGNXRHQ2NVSjVjOUtrNDVoTkduaGJBaU5wYnJ5LVRHUGc2ZWZFUWRJM1k4UDV2Y3NXWkxZSGNQWU9SQWNjZkFwb2lpS21TVlhwYnhTcnRMNFFCWWFUNl9pb1BR?oc=5", "pub_ts": 1797906545.0, "pub_display": "22-Dec 07:59", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "871470140625", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Nvidia troubles spur shareholder push for board accountability and lobbying", "summary_en": "Investors at Nvidia are pressing for stronger board accountability and clearer disclosure of the company’s lobbying costs. One proposal would make it easier to remove directors, while another calls for reporting...", "title_hi": "एनवीडिया की परेशानियां शेयरधारक को बोर्ड की जवाबदेही और पैरवी के लिए प्रेरित करती हैं", "summary_hi": "एनवीडिया के निवेशक मजबूत बोर्ड जवाबदेही और कंपनी की लॉबिंग लागतों के स्पष्ट प्रकटीकरण के लिए दबाव डाल रहे हैं। एक प्रस्ताव से निदेशकों को हटाना आसान हो जाएगा, जबकि दूसरा प्रस्ताव रिपोर्टिंग की मांग करता है...", "speech_hi": "मार्केट अपडेट। एनवीडिया की परेशानियां शेयरधारक को बोर्ड की जवाबदेही और पैरवी के लिए प्रेरित करती हैं. एनवीडिया के निवेशक मजबूत बोर्ड जवाबदेही और कंपनी की लॉबिंग लागतों के स्पष्ट प्रकटीकरण के लिए दबाव डाल रहे हैं। एक प्रस्ताव से निदेशकों को हटाना आसान हो जाएगा, जबकि दूसरा प्रस्ताव रिपोर्टिंग की मांग करता है...", "speech_en": "Market update. Nvidia troubles spur shareholder push for board accountability and lobbying. Investors at Nvidia are pressing for stronger board accountability and clearer disclosure of the company’s lobbying costs. One proposal would make it easier to remove directors, while another calls for reporting...", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/us-stocks/news/nvidia-troubles-spur-shareholder-push-for-board-accountability-and-lobbying/articleshow/136936827.cms", "pub_ts": 1797906425.0, "pub_display": "22-Dec 07:57", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "df1c8149eebc", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Carlsberg India IPO: Allotment expected today, here's how to check your status", "summary_en": "Carlsberg India IPO allotment is expected to be finalised on December 22. Investors can check their application status on MUFG Intime, NSE and BSE using their PAN or application number. The ₹3,672.8-crore issue was...", "title_hi": "कार्ल्सबर्ग इंडिया आईपीओ: आवंटन आज होने की उम्मीद है, यहां बताया गया है कि अपनी स्थिति कैसे जांचें", "summary_hi": "कार्ल्सबर्ग इंडिया आईपीओ आवंटन को 22 दिसंबर को अंतिम रूप दिए जाने की उम्मीद है। निवेशक अपने पैन या आवेदन संख्या का उपयोग करके एमयूएफजी इनटाइम, एनएसई और बीएसई पर अपने आवेदन की स्थिति की जांच कर सकते हैं। ₹3,672.8 करोड़ का इश्यू था...", "speech_hi": "मार्केट अपडेट। कार्ल्सबर्ग इंडिया आईपीओ: आवंटन आज होने की उम्मीद है, यहां बताया गया है कि अपनी स्थिति कैसे जांचें. कार्ल्सबर्ग इंडिया आईपीओ आवंटन को 22 दिसंबर को अंतिम रूप दिए जाने की उम्मीद है। निवेशक अपने पैन या आवेदन संख्या का उपयोग करके एमयूएफजी इनटाइम, एनएसई और बीएसई पर अपने आवेदन की स्थिति की जांच कर सकते हैं। ₹3,672.8 करोड़ का इश्यू था...", "speech_en": "Market update. Carlsberg India IPO: Allotment expected today, here's how to check your status. Carlsberg India IPO allotment is expected to be finalised on December 22. Investors can check their application status on MUFG Intime, NSE and BSE using their PAN or application number. The ₹3,672.8-crore issue was...", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/carlsberg-india-ipo-allotment-today-here-is-how-to-check-your-status-listing-date-20058524.htm", "pub_ts": 1797906174.0, "pub_display": "22-Dec 07:52", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "55a2e66d937d", "category": "NEGATIVE", "is_urgent": true, "tags": ["TRUMP", "TARIFF/TRADE"], "symbol": "", "title_en": "Trump imposes 100% tariff on anthracite coal imports", "summary_en": "", "title_hi": "ट्रम्प ने एन्थ्रेसाइट कोयला आयात पर 100% टैरिफ लगाया", "summary_hi": "", "speech_hi": "सावधान! बड़ी बुरी खबर अलर्ट! ट्रम्प ने एन्थ्रेसाइट कोयला आयात पर 100% टैरिफ लगाया", "speech_en": "Warning! Urgent negative alert! Trump imposes 100% tariff on anthracite coal imports", "source": "The Economic Times", "link": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxOdzFxQS1yWW1BQkF3Q3JCZ2tEWmZ4cGtLS2ZfOEtFRTRzbVczaFNzUTR1dFZMQXBMbjhSbUwySHpqTWxpNnNSOVRuZEt0RTYwamJhNXdzRVJBaEpMWDBndGtQTmw3SDJLa2VEaFRmNTdpaW5ZY2tMRTIyYWdsV0FPMFNZMXpBS0ZRZzRQWmtkbHctUTJTWnJGSFlqY0pKY0tTU0pxTi1VM2hHbHdGUXE5ZzdnQlE5SVZOZXU5eUhIVlhNRng3dXIwTFhMNVBZemVs0gHWAUFVX3lxTFBPNXJLaVRKbGI2Y0pCT2w5a0VYTkxEVk5Mb3NzcFRlM0wxV0cyV1RpQ1ZFaThabElmRndwYXBOTFNOaURmMEtUdnJKNjZaTHRhb0w2QnVBd01pSmppMHpxSkhjeDNXY3YwMHgwYUV5b0hhNjBMVEhra25YMVVxSjdlQlpqdFJla2RkZlVmcDdhWlpTcGhQaWdXWHNZeUlZRWdVNmtWTU83UXpONDQ4aDFaaHVZdHdCRmVvQTB2dC1iNVNyeEZSb0dvQ2Z4VFlnS0xRVTI4UlE?oc=5", "pub_ts": 1797906118.0, "pub_display": "22-Dec 07:51", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "05abeec1fc14", "category": "MACRO", "is_urgent": false, "tags": ["CENTRAL BANK"], "symbol": "", "title_en": "Gold hits near three-week low; US inflation data in focus", "summary_en": "Gold prices slid to a nearly three-week low on Tuesday as traders priced in the prospect of more Federal Reserve rate hikes. Spot gold and US futures each lost 0.1%, with markets assigning an 85% chance to a January...", "title_hi": "सोना तीन सप्ताह के निचले स्तर पर पहुंचा; फोकस में अमेरिकी मुद्रास्फीति डेटा", "summary_hi": "मंगलवार को सोने की कीमतें लगभग तीन सप्ताह के निचले स्तर पर आ गईं, क्योंकि व्यापारियों ने फेडरल रिजर्व की दर में और बढ़ोतरी की संभावना के कारण कीमतें तय कीं। हाजिर सोना और अमेरिकी वायदा दोनों में 0.1% की गिरावट आई, बाजार ने जनवरी को 85% मौका दिया...", "speech_hi": "मार्केट अपडेट। सोना तीन सप्ताह के निचले स्तर पर पहुंचा; फोकस में अमेरिकी मुद्रास्फीति डेटा. मंगलवार को सोने की कीमतें लगभग तीन सप्ताह के निचले स्तर पर आ गईं, क्योंकि व्यापारियों ने फेडरल रिजर्व की दर में और बढ़ोतरी की संभावना के कारण कीमतें तय कीं। हाजिर सोना और अमेरिकी वायदा दोनों में 0.1% की गिरावट आई, बाजार ने जनवरी को 85% मौका दिया...", "speech_en": "Market update. Gold hits near three-week low; US inflation data in focus. Gold prices slid to a nearly three-week low on Tuesday as traders priced in the prospect of more Federal Reserve rate hikes. Spot gold and US futures each lost 0.1%, with markets assigning an 85% chance to a January...", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/commodities/news/gold-hits-near-three-week-low-us-inflation-data-in-focus/articleshow/136936763.cms", "pub_ts": 1797906056.0, "pub_display": "22-Dec 07:50", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "5e3a18798c3a", "category": "NEGATIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "US stocks rise as Google, Meta lift markets – Anthropic falls, Nikkei, Kospi slip", "summary_en": "", "title_hi": "Google, मेटा द्वारा बाज़ारों में उछाल के कारण अमेरिकी शेयरों में उछाल - एंथ्रोपिक गिरावट, निक्केई, कोस्पी में गिरावट", "summary_hi": "", "speech_hi": "नेगेटिव खबर। Google, मेटा द्वारा बाज़ारों में उछाल के कारण अमेरिकी शेयरों में उछाल - एंथ्रोपिक गिरावट, निक्केई, कोस्पी में गिरावट", "speech_en": "Negative news. US stocks rise as Google, Meta lift markets – Anthropic falls, Nikkei, Kospi slip", "source": "The Financial Express", "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxNZ0duUW1UX1pNOVM1TXZIM0VuRGoyWTRXM2dOS2VTWlloNWNwRktvU1ZxaDhsR25hRmR6RTFjdGJ6S3BuZm5oZnU5VGtUTF9QbkZac2hMTUM4cGNJMkE4ZFFBSG5hcWlHNDRGeGw2ZEc3bUs3M3VnbG9zY05kZE9Cak95OWlNRi1BaDhta0VtRzRaenNYSEdoU1VHYVl4QjBlYVJiWlF6ZVZwM08xTzN2N0hWU09Sc3kxaVdNZUtGSUJjbXV2UTlVd2hrMUZFaVdXbTRUcUNPONIB3gFBVV95cUxOLUc1UTVDZEF5NktmbjRodjI0Yng1R0FOSERFaTM0MHJfcmxvSHZ3Q1ROdU5KZVB0VXA4VlQxb1Y5dzR3alc3XzA5RnpwSzJsNzhJaFBWRnBfWW9sS1AtUWsxTmFUcUxuOGxBaEJJeVBVZGZ3anU3MWdNSXNUcVVsMVQteTdRTUpBalF3TTM5UWd2NnpjTmFlc2NXdklDVDk4bzNTb1VpM1A4MHNPTnZjOXdpQlAtcmRhQ2ZiclpISDc3eDhfZ2NWWUdROWxLNU9oTVZlR3U5MUtGaE5ERVE?oc=5", "pub_ts": 1797905955.0, "pub_display": "22-Dec 07:49", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "954f1b5498fd", "category": "NEGATIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Stock Market LIVE: Sensex drops 500 pts; Nifty near 25,400; Quick Health Tech hits 5% lower circuit", "summary_en": "Sensex Today | Stock Market LIVE Updates Tuesday: In the broader markets, the Nifty MidCap 100 rose 0.01 per cent, while the Nifty SmallCap 100 fell 0.3 per cent", "title_hi": "शेयर बाजार लाइव: सेंसेक्स 500 अंक गिरा; निफ्टी 25,400 के करीब; क्विक हेल्थ टेक पर 5% का निचला सर्किट लगा", "summary_hi": "सेंसेक्स आज | स्टॉक मार्केट लाइव अपडेट मंगलवार: व्यापक बाजारों में, निफ्टी मिडकैप 100 0.01 प्रतिशत बढ़ा, जबकि निफ्टी स्मॉलकैप 100 0.3 प्रतिशत गिर गया", "speech_hi": "नेगेटिव खबर। शेयर बाजार लाइव: सेंसेक्स 500 अंक गिरा; निफ्टी 25,400 के करीब; क्विक हेल्थ टेक पर 5% का निचला सर्किट लगा. सेंसेक्स आज | स्टॉक मार्केट लाइव अपडेट मंगलवार: व्यापक बाजारों में, निफ्टी मिडकैप 100 0.01 प्रतिशत बढ़ा, जबकि निफ्टी स्मॉलकैप 100 0.3 प्रतिशत गिर गया", "speech_en": "Negative news. Stock Market LIVE: Sensex drops 500 pts; Nifty near 25,400; Quick Health Tech hits 5% lower circuit. Sensex Today | Stock Market LIVE Updates Tuesday: In the broader markets, the Nifty MidCap 100 rose 0.01 per cent, while the Nifty SmallCap 100 fell 0.3 per cent", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/stock-market-live-december-22-nse-bse-sensex-today-nifty50-gift-nifty-crude-oil-prices-olectra-greentech-share-price-ipo-today-126122200077_1.html", "pub_ts": 1797905863.0, "pub_display": "22-Dec 07:47", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "508f18383890", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Dollar holds ground ahead of key US inflation reading", "summary_en": "After profit-taking, the dollar steadied near a 21-month high as investors awaited US inflation data. The euro and pound rose slightly, while the dollar index recovered after falling in the prior session. Markets...", "title_hi": "प्रमुख अमेरिकी मुद्रास्फीति रीडिंग में डॉलर आगे है", "summary_hi": "मुनाफावसूली के बाद, डॉलर 21 महीने के उच्चतम स्तर के करीब पहुंच गया क्योंकि निवेशक अमेरिकी मुद्रास्फीति के आंकड़ों का इंतजार कर रहे थे। यूरो और पाउंड में थोड़ी वृद्धि हुई, जबकि डॉलर सूचकांक पिछले सत्र में गिरावट के बाद ठीक हो गया। बाज़ार...", "speech_hi": "मार्केट अपडेट। प्रमुख अमेरिकी मुद्रास्फीति रीडिंग में डॉलर आगे है. मुनाफावसूली के बाद, डॉलर 21 महीने के उच्चतम स्तर के करीब पहुंच गया क्योंकि निवेशक अमेरिकी मुद्रास्फीति के आंकड़ों का इंतजार कर रहे थे। यूरो और पाउंड में थोड़ी वृद्धि हुई, जबकि डॉलर सूचकांक पिछले सत्र में गिरावट के बाद ठीक हो गया। बाज़ार...", "speech_en": "Market update. Dollar holds ground ahead of key US inflation reading. After profit-taking, the dollar steadied near a 21-month high as investors awaited US inflation data. The euro and pound rose slightly, while the dollar index recovered after falling in the prior session. Markets...", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/forex/forex-news/dollar-holds-ground-ahead-of-key-us-inflation-reading/articleshow/136936710.cms", "pub_ts": 1797905824.0, "pub_display": "22-Dec 07:47", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "f45117b07d71", "category": "NEGATIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "From Pimco to BlackRock, the top emerging-market trades for 2027", "summary_en": "Investors will turn selective as stronger dollars and US rates pressure emerging-market returns in 2027. Managers will favour dollar-denominated bonds, limiting currency losses and protecting against political and...", "title_hi": "पिम्को से लेकर ब्लैकरॉक तक, 2027 के लिए शीर्ष उभरते बाज़ार ट्रेड", "summary_hi": "निवेशक चयनात्मक रुख अपनाएंगे क्योंकि मजबूत डॉलर और अमेरिकी दरें 2027 में उभरते बाजार के रिटर्न पर दबाव डालती हैं। प्रबंधक डॉलर-मूल्य वाले बांडों का समर्थन करेंगे, मुद्रा हानि को सीमित करेंगे और राजनीतिक और ... से रक्षा करेंगे।", "speech_hi": "नेगेटिव खबर। पिम्को से लेकर ब्लैकरॉक तक, 2027 के लिए शीर्ष उभरते बाज़ार ट्रेड. निवेशक चयनात्मक रुख अपनाएंगे क्योंकि मजबूत डॉलर और अमेरिकी दरें 2027 में उभरते बाजार के रिटर्न पर दबाव डालती हैं। प्रबंधक डॉलर-मूल्य वाले बांडों का समर्थन करेंगे, मुद्रा हानि को सीमित करेंगे और राजनीतिक और ... से रक्षा करेंगे।", "speech_en": "Negative news. From Pimco to BlackRock, the top emerging-market trades for 2027. Investors will turn selective as stronger dollars and US rates pressure emerging-market returns in 2027. Managers will favour dollar-denominated bonds, limiting currency losses and protecting against political and...", "source": "Economic Times Markets", "link": "https://economictimes.indiatimes.com/markets/us-stocks/news/from-pimco-to-blackrock-top-em-trades-for-2027/articleshow/136936675.cms", "pub_ts": 1797905774.0, "pub_display": "22-Dec 07:46", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "f3d105002924", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Century-Old Private Debt Market Doubles in Three Years on AI", "summary_en": "The usually sleepy market for high-grade private placements is kicking into a higher gear as tech companies with vast needs for capital are borrowing everywhere, and finding that this market can accommodate complex...", "title_hi": "एआई पर शताब्दी-पुराना निजी ऋण बाजार तीन साल में दोगुना हो गया", "summary_hi": "उच्च-श्रेणी के निजी प्लेसमेंट के लिए आम तौर पर सोया रहने वाला बाजार तेजी से आगे बढ़ रहा है क्योंकि पूंजी की भारी जरूरतों वाली तकनीकी कंपनियां हर जगह उधार ले रही हैं, और उन्हें पता चल रहा है कि यह बाजार जटिल को समायोजित कर सकता है...", "speech_hi": "मार्केट अपडेट। एआई पर शताब्दी-पुराना निजी ऋण बाजार तीन साल में दोगुना हो गया. उच्च-श्रेणी के निजी प्लेसमेंट के लिए आम तौर पर सोया रहने वाला बाजार तेजी से आगे बढ़ रहा है क्योंकि पूंजी की भारी जरूरतों वाली तकनीकी कंपनियां हर जगह उधार ले रही हैं, और उन्हें पता चल रहा है कि यह बाजार जटिल को समायोजित कर सकता है...", "speech_en": "Market update. Century-Old Private Debt Market Doubles in Three Years on AI. The usually sleepy market for high-grade private placements is kicking into a higher gear as tech companies with vast needs for capital are borrowing everywhere, and finding that this market can accommodate complex...", "source": "LiveMint Markets", "link": "https://www.livemint.com/market/centuryold-private-debt-market-doubles-in-three-years-on-ai-11797905566434.html", "pub_ts": 1797905565.0, "pub_display": "22-Dec 07:42", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "2e7e3faeb046", "category": "POSITIVE", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Stock ideas: Engineers India, NAM-India top bets by Anand James of Geojit", "summary_en": "Anand James, Chief Market Strategist at Geojit says that Engineers India strengthened its bullish view after breaking above a horizontal consolidation range with a strong, long-bodied bullish candle.", "title_hi": "स्टॉक विचार: जियोजित के आनंद जेम्स द्वारा इंजीनियर्स इंडिया, एनएएम-इंडिया पर शीर्ष दांव", "summary_hi": "जियोजित के मुख्य बाजार रणनीतिकार आनंद जेम्स का कहना है कि इंजीनियर्स इंडिया ने एक मजबूत, लंबे समय तक चलने वाली तेजी वाली मोमबत्ती के साथ क्षैतिज समेकन सीमा को तोड़ने के बाद अपने तेजी के दृष्टिकोण को मजबूत किया।", "speech_hi": "पॉज़िटिव खबर। स्टॉक विचार: जियोजित के आनंद जेम्स द्वारा इंजीनियर्स इंडिया, एनएएम-इंडिया पर शीर्ष दांव. जियोजित के मुख्य बाजार रणनीतिकार आनंद जेम्स का कहना है कि इंजीनियर्स इंडिया ने एक मजबूत, लंबे समय तक चलने वाली तेजी वाली मोमबत्ती के साथ क्षैतिज समेकन सीमा को तोड़ने के बाद अपने तेजी के दृष्टिकोण को मजबूत किया।", "speech_en": "Positive news. Stock ideas: Engineers India, NAM-India top bets by Anand James of Geojit. Anand James, Chief Market Strategist at Geojit says that Engineers India strengthened its bullish view after breaking above a horizontal consolidation range with a strong, long-bodied bullish candle.", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/stock-ideas-engineers-india-nam-india-among-top-bets-by-anand-james-of-geojit-126122200078_1.html", "pub_ts": 1797905534.0, "pub_display": "22-Dec 07:42", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}, {"id": "174282304e76", "category": "NEGATIVE", "is_urgent": true, "tags": [], "symbol": "IIFL", "title_en": "IIFL Finance shares downgraded by JPMorgan, price target cut sharply awaiting more clarity", "summary_en": "Within the gold lending space, JPMorgan stated that Muthoot Finance remains its only \"Overweight\" pick, having recently downgraded Manappuram to \"neutral\" as well.", "title_hi": "जेपी मॉर्गन द्वारा आईआईएफएल फाइनेंस के शेयरों की रेटिंग घटाई गई, मूल्य लक्ष्य में भारी कटौती की गई, अधिक स्पष्टता का इंतजार है", "summary_hi": "स्वर्ण ऋण देने के क्षेत्र में, जेपी मॉर्गन ने कहा कि मुथूट फाइनेंस उसकी एकमात्र \"ओवरवेट\" पसंद बनी हुई है, जिसने हाल ही में मणप्पुरम को भी \"तटस्थ\" में डाउनग्रेड कर दिया है।", "speech_hi": "सावधान! बड़ी बुरी खबर अलर्ट! IIFL के लिए जेपी मॉर्गन द्वारा आईआईएफएल फाइनेंस के शेयरों की रेटिंग घटाई गई, मूल्य लक्ष्य में भारी कटौती की गई, अधिक स्पष्टता का इंतजार है. स्वर्ण ऋण देने के क्षेत्र में, जेपी मॉर्गन ने कहा कि मुथूट फाइनेंस उसकी एकमात्र \"ओवरवेट\" पसंद बनी हुई है, जिसने हाल ही में मणप्पुरम को भी \"तटस्थ\" में डाउनग्रेड कर दिया है।", "speech_en": "Warning! Urgent negative alert! IIFL: IIFL Finance shares downgraded by JPMorgan, price target cut sharply awaiting more clarity. Within the gold lending space, JPMorgan stated that Muthoot Finance remains its only \"Overweight\" pick, having recently downgraded Manappuram to \"neutral\" as well.", "source": "CNBC-TV18 Market", "link": "https://www.cnbctv18.com/market/iifl-finance-share-price-jpmorgan-downgrades-cuts-target-sharply-income-tax-show-cause-notice-bombay-hc-buy-sell-20058523.htm", "pub_ts": 1797905514.0, "pub_display": "22-Dec 07:41", "dhan_url": "https://tv.dhan.co/?symbol=NSEE11809%3AIIFL%20FINANCE", "tv_url": "https://www.tradingview.com/chart/?symbol=NSE%3AIIFL", "audio_hi": "", "audio_en": ""}, {"id": "3042bdfaec90", "category": "MACRO", "is_urgent": false, "tags": [], "symbol": "", "title_en": "Asian shares drift as US chip curbs revive concerns over AI trade", "summary_en": "MSCI's broadest index of Asia-Pacific ​shares outside Japan was down 0.8%, pulling back from a one-week high", "title_hi": "अमेरिकी चिप प्रतिबंधों के कारण एआई व्यापार पर चिंताएं फिर से बढ़ने से एशियाई शेयरों में गिरावट आई", "summary_hi": "जापान के बाहर एशिया-प्रशांत शेयरों में एमएससीआई का सबसे बड़ा सूचकांक 0.8% नीचे था, जो एक सप्ताह के उच्चतम स्तर से पीछे आ गया था", "speech_hi": "मार्केट अपडेट। अमेरिकी चिप प्रतिबंधों के कारण एआई व्यापार पर चिंताएं फिर से बढ़ने से एशियाई शेयरों में गिरावट आई. जापान के बाहर एशिया-प्रशांत शेयरों में एमएससीआई का सबसे बड़ा सूचकांक 0.8% नीचे था, जो एक सप्ताह के उच्चतम स्तर से पीछे आ गया था", "speech_en": "Market update. Asian shares drift as US chip curbs revive concerns over AI trade. MSCI's broadest index of Asia-Pacific ​shares outside Japan was down 0.8%, pulling back from a one-week high", "source": "Business Standard", "link": "https://www.business-standard.com/markets/news/asian-shares-drift-as-us-chip-curbs-revive-concerns-over-ai-trade-126122200074_1.html", "pub_ts": 1797905341.0, "pub_display": "22-Dec 07:39", "dhan_url": "", "tv_url": "", "audio_hi": "", "audio_en": ""}];
+const LAST_CLOSE_TS = 1797847200.0;
+const TODAY_ISO = '2026-12-22';
+const HEARD_KEY = 'lmn_heard_' + TODAY_ISO;
+const LANG_KEY = 'lmn_lang_v1';
+// Auto-clear previous days' Heard memory from browser localStorage
+for (let i = localStorage.length - 1; i >= 0; i--) {
+  const k = localStorage.key(i);
+  if (k && k.startsWith('lmn_heard_') && k !== HEARD_KEY) {
+    localStorage.removeItem(k);
+  }
+}
+
+let activeLang = localStorage.getItem(LANG_KEY) || 'hi';
+let heard = new Set(JSON.parse(localStorage.getItem(HEARD_KEY) || '[]'));
+let ticked = new Set();
+// Pre-tick only unheard items initially
+ROWS.forEach(r => { if (!heard.has(r.id)) ticked.add(r.id); });
+
+let activeCat = 'ALL';
+let activeTime = 'SESSION';
+let unheardOnly = false;
+let queue = [];
+let queueIdx = -1;
+let currentId = null;
+let isPaused = false;
+let activeBackend = null; // 'audio' | 'speech' | null
+let playSeq = 0;
+let watchdogTimer = null;
+let fallbackTimer = null;
+const audioEl = document.getElementById('audioPlayer');
+audioEl.preservesPitch = true;
+
+function clearTimers() {
+  if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
+  if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+}
+
+function setLang(l) {
+  activeLang = l === 'en' ? 'en' : 'hi';
+  localStorage.setItem(LANG_KEY, activeLang);
+  document.getElementById('lang-hi').classList.toggle('active', activeLang === 'hi');
+  document.getElementById('lang-en').classList.toggle('active', activeLang === 'en');
+  document.getElementById('npStatus').textContent = activeLang === 'en' ? 'READY • ENGLISH (NEERJA)' : 'READY • HINDI (SWARA)';
+  render();
+}
+
+function saveHeard() {
+  localStorage.setItem(HEARD_KEY, JSON.stringify([...heard].slice(-1200)));
+}
+function setCat(c, fromPlayMode=false) {
+  const catChanged = (activeCat !== c);
+  activeCat = c;
+  // When opening a dedicated section (Negative, Positive, Corp Action, Crypto, Commodity),
+  // show the COMPLETE section list so no items are hidden by 'unheardOnly'.
+  if (c !== 'ALL' && unheardOnly) {
+    unheardOnly = false;
+    document.getElementById('unhBtn').classList.remove('active');
+    document.getElementById('kpi-UNHEARD').classList.remove('active');
+  }
+  ['ALL','CORPORATE_ACTION','NEGATIVE','POSITIVE','MACRO','COMMODITY','CRYPTO'].forEach(k => {
+    const el = document.getElementById('kpi-'+k);
+    if (el) el.classList.toggle('active', k === c);
+  });
+  // If user manually switches category while another category is playing, stop old queue immediately
+  if (catChanged && !fromPlayMode && currentId) {
+    stopAudio();
+  }
+  render();
+  if (c !== 'ALL') {
+    const sb = document.getElementById('sectionBanner');
+    if (sb) sb.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+}
+function setTime(t) {
+  activeTime = t;
+  ['1','3','5','SESSION','24','ALL'].forEach(k => {
+    const el = document.getElementById('tm-'+k);
+    if (el) el.classList.toggle('active', String(k) === String(t));
+  });
+  render();
+}
+function toggleUnheardOnly() {
+  unheardOnly = !unheardOnly;
+  document.getElementById('unhBtn').classList.toggle('active', unheardOnly);
+  document.getElementById('kpi-UNHEARD').classList.toggle('active', unheardOnly);
+  render();
+}
+function toggleTick(id, checked) {
+  if (checked) ticked.add(id); else ticked.delete(id);
+}
+function selectAllVisible(flag) {
+  getFiltered().forEach(r => { if (flag) ticked.add(r.id); else ticked.delete(r.id); });
+  render();
+}
+function markHeard(id) {
+  heard.add(id);
+  ticked.delete(id);
+  saveHeard();
+  updateCardStates();
+}
+function resetHeard() {
+  if (!confirm('सभी Heard (सुनी हुई) खबरों का रिकॉर्ड रीसेट करें?')) return;
+  heard.clear();
+  saveHeard();
+  ROWS.forEach(r => ticked.add(r.id));
+  render();
+}
+
+function passesTime(r) {
+  if (activeTime === 'ALL') return true;
+  if (activeTime === 'SESSION') return r.pub_ts >= LAST_CLOSE_TS;
+  const hrs = Number(activeTime);
+  if (!isNaN(hrs) && hrs > 0) return r.pub_ts >= (Date.now()/1000 - hrs * 3600);
+  return true;
+}
+function getFiltered(ignoreCat=false) {
+  const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
+  return ROWS.filter(r => {
+    if (!passesTime(r)) return false;
+    if (!ignoreCat) {
+      if (activeCat === 'ALL') {
+        // Keep Crypto & Commodities in their own separate tabs so they never disturb stock news
+        if (r.category === 'CRYPTO' || r.category === 'COMMODITY') return false;
+      } else if (r.category !== activeCat) {
+        return false;
+      }
+    }
+    if (unheardOnly && heard.has(r.id)) return false;
+    if (q) {
+      const hay = `${r.title_en} ${r.title_hi} ${r.summary_hi} ${r.symbol} ${(r.tags||[]).join(' ')} ${r.source}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function cardHtml(r, idPrefix='card-') {
+  const isHeard = heard.has(r.id);
+  const isChk = ticked.has(r.id);
+  const isPlay = currentId === r.id;
+  const catLabel = r.category === 'CORPORATE_ACTION' ? '⚠ CORP ACTION' :
+                   r.category === 'NEGATIVE' ? '🔴 NEGATIVE' :
+                   r.category === 'POSITIVE' ? '🟢 POSITIVE' :
+                   r.category === 'CRYPTO' ? '₿ CRYPTO' :
+                   r.category === 'COMMODITY' ? '🟡 COMMODITY' : '⚪ MACRO';
+  const tags = (r.tags||[]).map(t => `<span class="badge b-tag">${esc(t)}</span>`).join('');
+  const symB = r.symbol ? `<span class="badge b-sym">${esc(r.symbol)}</span>` : '';
+  const urgB = r.is_urgent ? `<span class="badge b-urgent">URGENT</span>` : '';
+  const hrdB = isHeard ? `<span class="badge b-heard">✓ Heard</span>` : '';
+  const links = [];
+  if (r.dhan_url) links.push(`<a class="link-btn" href="${esc(r.dhan_url)}" target="_blank" rel="noopener">Dhan</a>`);
+  if (r.tv_url) links.push(`<a class="link-btn" href="${esc(r.tv_url)}" target="_blank" rel="noopener">TV</a>`);
+  if (r.link) links.push(`<a class="link-btn" href="${esc(r.link)}" target="_blank" rel="noopener">पढ़ें</a>`);
+  return `<div class="card cat-${r.category} ${isHeard?'heard':''} ${isPlay?'playing':''}" id="${idPrefix}${r.id}">
+    <input type="checkbox" class="chk" ${isChk?'checked':''} onchange="toggleTick('${r.id}', this.checked)" title="चुनें / अनटिक करें" />
+    <div class="cbody">
+      <div class="meta">
+        <span class="badge b-${r.category}">${catLabel}</span>
+        ${urgB}${symB}${tags}${hrdB}
+        <span style="color:#94a3b8">${esc(r.pub_display)} • ${esc(r.source)}</span>
+      </div>
+      <div class="hi-title">${esc(r.title_hi || r.title_en)}</div>
+      ${r.summary_hi ? `<div class="hi-sum">${esc(r.summary_hi)}</div>` : ''}
+      <div class="en-title">${esc(r.title_en)}</div>
+    </div>
+    <div class="cactions">
+      <button class="btn btn-play" style="padding:5px 10px" onclick="playSingle('${r.id}')">🔊 सुनें</button>
+      <div style="display:flex;gap:4px">${links.join('')}</div>
+    </div>
+  </div>`;
+}
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function updateCardStates() {
+  const base = getFiltered(true);
+  document.getElementById('kn-UNH').textContent = base.filter(r => !heard.has(r.id)).length;
+  ROWS.forEach(r => {
+    const el = document.getElementById('card-'+r.id);
+    if (!el) return;
+    el.classList.toggle('heard', heard.has(r.id));
+    el.classList.toggle('playing', currentId === r.id);
+    const cb = el.querySelector('.chk');
+    if (cb) cb.checked = ticked.has(r.id);
+  });
+}
+function render() {
+  const base = getFiltered(true);
+  const stockBase = base.filter(r => r.category !== 'CRYPTO' && r.category !== 'COMMODITY');
+  document.getElementById('kn-ALL').textContent = stockBase.length;
+  document.getElementById('kn-CORP').textContent = base.filter(r=>r.category==='CORPORATE_ACTION').length;
+  document.getElementById('kn-NEG').textContent = base.filter(r=>r.category==='NEGATIVE').length;
+  document.getElementById('kn-POS').textContent = base.filter(r=>r.category==='POSITIVE').length;
+  document.getElementById('kn-MAC').textContent = base.filter(r=>r.category==='MACRO').length;
+  document.getElementById('kn-COM').textContent = base.filter(r=>r.category==='COMMODITY').length;
+  document.getElementById('kn-CRY').textContent = base.filter(r=>r.category==='CRYPTO').length;
+  document.getElementById('kn-UNH').textContent = stockBase.filter(r=>!heard.has(r.id)).length;
+
+  const urgentItems = base.filter(r => (r.category === 'CORPORATE_ACTION' || (r.category === 'NEGATIVE' && r.is_urgent)) && !heard.has(r.id)).slice(0, 6);
+  const uBox = document.getElementById('urgentBox');
+  if (urgentItems.length && activeCat === 'ALL') {
+    uBox.style.display = 'block';
+    document.getElementById('urgentList').innerHTML = urgentItems.map(r => cardHtml(r, 'urg-')).join('');
+  } else {
+    uBox.style.display = 'none';
+  }
+
+  const list = getFiltered(false);
+  const sb = document.getElementById('sectionBanner');
+  const sbt = document.getElementById('sectionBannerText');
+  if (activeCat !== 'ALL') {
+    const names = {
+      NEGATIVE: '🔴 NEGATIVE / DISPUTE सेक्शन',
+      POSITIVE: '🟢 POSITIVE / ORDERS सेक्शन',
+      CORPORATE_ACTION: '⚠ CORPORATE ACTIONS (Split / Demerger / Bonus) सेक्शन',
+      MACRO: '⚪ GLOBAL / MACRO सेक्शन',
+      COMMODITY: '🟡 COMMODITIES (Gold / Silver / Crude / Metals) सेक्शन',
+      CRYPTO: '₿ CRYPTO MAJOR सेक्शन',
+    };
+    const colors = {
+      NEGATIVE: '#ef4444', POSITIVE: '#22c55e', CORPORATE_ACTION: '#f59e0b',
+      MACRO: '#38bdf8', COMMODITY: '#eab308', CRYPTO: '#a855f7',
+    };
+    sb.style.display = 'flex';
+    sb.style.borderColor = colors[activeCat] || '#334155';
+    sbt.textContent = `${names[activeCat] || activeCat} — कुल ${list.length} खबरें (सिर्फ यही सेक्शन दिख रहा है)`;
+  } else {
+    sb.style.display = 'none';
+  }
+
+  const el = document.getElementById('newsList');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty">इस समय या फिल्टर के लिए कोई नई खबर नहीं मिली। ऊपर समय फिल्टर बदलें या "अभी ताज़ा न्यूज़ लाओ" दबाएँ।</div>';
+    return;
+  }
+  el.innerHTML = list.map(r => cardHtml(r, 'card-')).join('');
+}
+
+function applySpeed() {
+  audioEl.playbackRate = Number(document.getElementById('speedSel').value || 1.0);
+  audioEl.preservesPitch = true;
+}
+function stopAudio() {
+  playSeq++;
+  clearTimers();
+  queue = []; queueIdx = -1; currentId = null; isPaused = false; activeBackend = null;
+  audioEl.onended = null; audioEl.onerror = null;
+  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  document.getElementById('npStatus').textContent = 'STOPPED • ' + (activeLang === 'en' ? 'ENGLISH (NEERJA)' : 'HINDI (SWARA)');
+  document.getElementById('pauseBtn').textContent = '⏸ Pause';
+  updateCardStates();
+}
+function togglePause() {
+  if (!currentId && !activeBackend) return;
+  if (activeBackend === 'audio') {
+    if (!audioEl.paused) {
+      audioEl.pause();
+      isPaused = true;
+      clearTimers();
+      document.getElementById('pauseBtn').textContent = '▶ Resume';
+      document.getElementById('npStatus').textContent = `⏸ PAUSED (${queueIdx+1}/${queue.length})`;
+    } else {
+      isPaused = false;
+      applySpeed();
+      audioEl.play().catch(()=>{});
+      document.getElementById('pauseBtn').textContent = '⏸ Pause';
+      const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
+      document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${vLbl}`;
+    }
+    return;
+  }
+  if (activeBackend === 'speech' && 'speechSynthesis' in window) {
+    if (!isPaused) {
+      isPaused = true;
+      clearTimers();
+      try { window.speechSynthesis.pause(); } catch (e) {}
+      document.getElementById('pauseBtn').textContent = '▶ Resume';
+      document.getElementById('npStatus').textContent = `⏸ PAUSED (${queueIdx+1}/${queue.length})`;
+    } else {
+      isPaused = false;
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        } else {
+          playCurrent();
+          return;
+        }
+      } catch (e) {
+        playCurrent();
+        return;
+      }
+      document.getElementById('pauseBtn').textContent = '⏸ Pause';
+      const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
+      document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${vLbl}`;
+    }
+  }
+}
+function playSingle(id) {
+  // Continuous mode: start at clicked card and automatically continue through remaining visible items
+  const visible = getFiltered(false);
+  const startIdx = visible.findIndex(r => r.id === id);
+  if (startIdx >= 0) {
+    queue = visible.slice(startIdx);
+    queueIdx = 0;
+  } else {
+    const item = ROWS.find(r => r.id === id);
+    if (!item) return;
+    queue = [item];
+    queueIdx = 0;
+  }
+  playCurrent();
+}
+function playMode(mode) {
+  const timeList = getFiltered(true);
+  let items = [];
+  if (mode === 'ALL') {
+    const base = getFiltered(false);
+    items = base.length ? base : timeList.filter(r => r.category !== 'CRYPTO' && r.category !== 'COMMODITY');
+  } else if (mode === 'UNHEARD') {
+    items = timeList.filter(r => r.category !== 'CRYPTO' && r.category !== 'COMMODITY' && !heard.has(r.id));
+  } else if (mode === 'TICKED') {
+    items = timeList.filter(r => ticked.has(r.id));
+  } else {
+    // Switch category filter visually so user sees what is playing
+    setCat(mode, true);
+    const catList = timeList.filter(r => r.category === mode);
+    const catUnheard = catList.filter(r => !heard.has(r.id));
+    items = catUnheard.length ? catUnheard : catList;
+  }
+  if (!items.length) {
+    document.getElementById('npStatus').textContent = 'कोई खबर नहीं मिली';
+    document.getElementById('npText').textContent = 'इस समय या फिल्टर में कोई खबर नहीं है। ऊपर टाइम फिल्टर (24 घंटे / सभी) बदलें।';
+    return;
+  }
+  queue = items; queueIdx = 0;
+  playCurrent();
+}
+function playPrev() {
+  clearTimers();
+  if (!queue.length) return;
+  if (queueIdx > 0) {
+    queueIdx--;
+    playCurrent();
+  } else {
+    queueIdx = 0;
+    playCurrent();
+  }
+}
+function repeatCurrent() {
+  if (queue.length && queueIdx >= 0 && queueIdx < queue.length) {
+    playCurrent();
+    return;
+  }
+  const list = getFiltered(false);
+  if (list.length) {
+    queue = list;
+    queueIdx = 0;
+    playCurrent();
+  }
+}
+function playNext() {
+  clearTimers();
+  if (!queue.length) return;
+  if (queueIdx + 1 < queue.length) {
+    queueIdx++;
+    playCurrent();
+  } else {
+    document.getElementById('npStatus').textContent = '✅ पूरा हुआ!';
+    document.getElementById('npText').textContent = `कुल ${queue.length} खबरें लगातार चला दी गईं।`;
+    currentId = null;
+    updateCardStates();
+  }
+}
+function isLocalServer() {
+  return location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+}
+function prefetchNextAudio() {
+  if (!isLocalServer()) return;
+  const nextItem = queue[queueIdx + 1];
+  if (!nextItem) return;
+  const existing = activeLang === 'en' ? nextItem.audio_en : nextItem.audio_hi;
+  if (existing) return;
+  fetch(`/api/tts?id=${encodeURIComponent(nextItem.id)}&lang=${activeLang}`)
+    .then(r => r.json())
+    .then(j => {
+      if (j && j.audio_url) {
+        if (activeLang === 'en') nextItem.audio_en = j.audio_url;
+        else nextItem.audio_hi = j.audio_url;
+      }
+    })
+    .catch(() => {});
+}
+function speakBrowserFallback(item, mySeq) {
+  if (mySeq !== playSeq) return;
+  clearTimers();
+  activeBackend = 'speech';
+  audioEl.onended = null; audioEl.onerror = null;
+  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
+  if (!('speechSynthesis' in window)) {
+    markHeard(item.id);
+    setTimeout(() => { if (mySeq === playSeq && !isPaused) playNext(); }, 300);
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const txt = activeLang === 'en'
+    ? (item.speech_en || item.title_en)
+    : (item.speech_hi || item.title_hi || item.title_en);
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = activeLang === 'en' ? 'en-IN' : 'hi-IN';
+  u.rate = Number(document.getElementById('speedSel').value || 1.0);
+  let finished = false;
+  const advance = () => {
+    if (finished || mySeq !== playSeq || isPaused) return;
+    finished = true;
+    clearTimers();
+    markHeard(item.id);
+    setTimeout(() => { if (mySeq === playSeq && !isPaused) playNext(); }, 250);
+  };
+  u.onend = advance;
+  u.onerror = advance;
+  // Chrome speechSynthesis stall guard (skips while paused)
+  fallbackTimer = setInterval(() => {
+    if (mySeq !== playSeq) { clearTimers(); return; }
+    if (!isPaused && window.speechSynthesis.speaking) {
+      try { window.speechSynthesis.pause(); window.speechSynthesis.resume(); } catch (e) {}
+    }
+  }, 10000);
+  watchdogTimer = setTimeout(advance, 60000);
+  try {
+    window.speechSynthesis.speak(u);
+  } catch (e) {
+    advance();
+  }
+}
+async function playCurrent() {
+  const item = queue[queueIdx];
+  if (!item) return;
+  const mySeq = ++playSeq;
+  clearTimers();
+  isPaused = false;
+  activeBackend = null;
+  audioEl.onended = null;
+  audioEl.onerror = null;
+  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+  currentId = item.id;
+  const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
+  document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${item.category} • ${vLbl}`;
+  document.getElementById('npText').textContent = activeLang === 'en' ? item.title_en : (item.title_hi || item.title_en);
+  document.getElementById('pauseBtn').textContent = '⏸ Pause';
+  updateCardStates();
+  const card = document.getElementById('card-'+item.id);
+  if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
+
+  // Immediately start prefetching next item's MP3 for gapless sequential playback
+  prefetchNextAudio();
+
+  let src = activeLang === 'en' ? item.audio_en : item.audio_hi;
+  if (!src && isLocalServer()) {
+    document.getElementById('npStatus').textContent = `⏳ PREPARING AUDIO ${queueIdx+1}/${queue.length} • ${vLbl}`;
+    try {
+      const resp = await fetch(`/api/tts?id=${encodeURIComponent(item.id)}&lang=${activeLang}`);
+      const j = await resp.json();
+      if (j && j.audio_url) {
+        src = j.audio_url;
+        if (activeLang === 'en') item.audio_en = src; else item.audio_hi = src;
+      }
+    } catch (e) {}
+  }
+  if (mySeq !== playSeq) return;
+  document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${item.category} • ${vLbl}`;
+  if (src) {
+    activeBackend = 'audio';
+    let advanced = false;
+    const goNext = () => {
+      if (advanced || mySeq !== playSeq || isPaused) return;
+      advanced = true;
+      clearTimers();
+      markHeard(item.id);
+      setTimeout(() => { if (mySeq === playSeq && !isPaused) playNext(); }, 250);
+    };
+    audioEl.src = src;
+    applySpeed();
+    audioEl.onended = goNext;
+    audioEl.onerror = () => { if (mySeq === playSeq) speakBrowserFallback(item, mySeq); };
+    watchdogTimer = setTimeout(goNext, 75000);
+    audioEl.play().catch(() => { if (mySeq === playSeq) speakBrowserFallback(item, mySeq); });
+  } else {
+    speakBrowserFallback(item, mySeq);
+  }
+}
+
+async function liveRefresh(autoPlay) {
+  const btn = document.getElementById('refreshBtn');
+  const toast = document.getElementById('toast');
+  if (!isLocalServer()) {
+    toast.textContent = 'ℹ️ मोबाइल क्लाउड मोड: यह पेज हर 1 घंटे अपने आप अपडेट होता है।';
+    if (autoPlay) playMode('UNHEARD');
+    return;
+  }
+  btn.disabled = true; toast.textContent = '⏳ ताज़ा न्यूज़ आ रही हैं...';
+  try {
+    const r = await fetch('/api/refresh', {method:'POST'});
+    const j = await r.json();
+    toast.textContent = `✅ अपडेट हो गया (${j.new_count} नई खबरें)`;
+    setTimeout(() => {
+      location.href = autoPlay ? '/?autoplay=1' : '/';
+    }, 500);
+  } catch (e) {
+    toast.textContent = '❌ रिफ्रेश एरर — दोबारा कोशिश करें';
+    btn.disabled = false;
+  }
+}
+
+setLang(activeLang);
+if (new URLSearchParams(location.search).get('autoplay') === '1') {
+  setTimeout(() => playMode('UNHEARD'), 600);
+}
+</script>
+</body>
+</html>
