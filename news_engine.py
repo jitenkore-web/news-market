@@ -38,7 +38,7 @@ DHAN_MAP_FILE = os.path.join(BASE_DIR, "dhan_nse_map.csv")
 VOICE_HI = "hi-IN-SwaraNeural"
 VOICE_EN = "en-IN-NeerjaNeural"
 RETENTION_DAYS = 2
-MAX_PREGEN_AUDIO = 10 if os.environ.get("GITHUB_ACTIONS") == "true" else 8
+MAX_PREGEN_AUDIO = 40 if os.environ.get("GITHUB_ACTIONS") == "true" else 20
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -472,8 +472,8 @@ def fetch_single_feed(feed_name: str, url: str, feed_tag: str) -> List[dict]:
             if pub_dt > now_dt + datetime.timedelta(hours=1):
                 pub_dt = now_dt
 
-            if len(desc) > 220:
-                desc = desc[:217].rsplit(" ", 1)[0] + "..."
+            if len(desc) > 400:
+                desc = desc[:397].rsplit(" ", 1)[0] + "..."
             # Avoid duplicate desc equal to title
             if desc and desc.lower().startswith(title.lower()[:35]):
                 desc = ""
@@ -710,6 +710,21 @@ def build_conclusion(item: dict) -> Tuple[str, str]:
     )
 
 
+def _smart_trim(text: str, max_len: int) -> str:
+    s = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(s) <= max_len:
+        return s
+    cut = s[:max_len]
+    # Prefer ending at a sentence boundary
+    for sep in ("। ", ". ", "! ", "? "):
+        idx = cut.rfind(sep)
+        if idx >= max_len // 2:
+            return cut[: idx + len(sep)].strip()
+    # Fall back to word boundary
+    sp = cut.rfind(" ")
+    return (cut[:sp] if sp >= max_len // 2 else cut).strip()
+
+
 def build_speech_script(item: dict) -> str:
     cat = item.get("category", "MACRO")
     sym = item.get("symbol", "")
@@ -735,8 +750,8 @@ def build_speech_script(item: dict) -> str:
 
     body = title_hi.strip()
     if sum_hi and sum_hi.strip().lower()[:25] != title_hi.strip().lower()[:25]:
-        body = f"{body}. {sum_hi.strip()[:140]}"
-    return re.sub(r"\s+", " ", f"{prefix}{body}. {conc_hi}").strip()[:560]
+        body = f"{body}. {_smart_trim(sum_hi, 380)}"
+    return _smart_trim(f"{prefix}{body}. {conc_hi}", 950)
 
 
 def build_speech_script_en(item: dict) -> str:
@@ -764,8 +779,8 @@ def build_speech_script_en(item: dict) -> str:
 
     body = title_en.strip()
     if sum_en and sum_en.strip().lower()[:25] != title_en.strip().lower()[:25]:
-        body = f"{body}. {sum_en.strip()[:140]}"
-    return re.sub(r"\s+", " ", f"{prefix}{body}. {conc_en}").strip()[:560]
+        body = f"{body}. {_smart_trim(sum_en, 380)}"
+    return _smart_trim(f"{prefix}{body}. {conc_en}", 950)
 
 
 async def _synth_one_mp3(text: str, voice: str, out_path: str) -> bool:
@@ -886,6 +901,9 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
 <title>News Market — Multi-Language (Hindi &amp; English)</title>
 <style>
   :root {
@@ -1004,6 +1022,7 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
       <button class="btn" id="lang-en" onclick="setLang('en')">🇬🇧 English (Neerja)</button>
       <button class="btn btn-refresh" id="refreshBtn" onclick="liveRefresh(false)">🔄 अभी ताज़ा न्यूज़ लाओ</button>
       <button class="btn btn-play" onclick="liveRefresh(true)">⚡ Refresh &amp; Play</button>
+      <button class="btn" onclick="autoClearCaches(true)" title="Clear old browser cache &amp; reload fresh">🧹 Clear Cache</button>
       <span id="toast"></span>
     </div>
   </div>
@@ -1086,20 +1105,67 @@ def _render_dashboard(items: List[dict], updated_dt: datetime.datetime, last_clo
   <div id="newsList"></div>
 </div>
 
-<audio id="audioPlayer"></audio>
+<audio id="audioPlayer" preload="auto" playsinline></audio>
 <script>
 const ROWS = __ROWS_JSON__;
 const LAST_CLOSE_TS = __LAST_CLOSE_TS__;
 const TODAY_ISO = '__TODAY_ISO__';
+const BUILD_VER = '__BUILD_VER__';
 const HEARD_KEY = 'lmn_heard_' + TODAY_ISO;
 const LANG_KEY = 'lmn_lang_v1';
-// Auto-clear previous days' Heard memory from browser localStorage
-for (let i = localStorage.length - 1; i >= 0; i--) {
-  const k = localStorage.key(i);
-  if (k && k.startsWith('lmn_heard_') && k !== HEARD_KEY) {
-    localStorage.removeItem(k);
+const VER_KEY = 'lmn_build_ver';
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+// Auto-clear previous days' Heard memory & stale browser caches automatically
+function autoClearCaches(manual=false) {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith('lmn_heard_') && k !== HEARD_KEY) {
+        localStorage.removeItem(k);
+      } else if (manual && k === HEARD_KEY) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch (e) {}
+
+  const tasks = [];
+  if ('caches' in window && window.caches && window.caches.keys) {
+    tasks.push(
+      window.caches.keys().then(keys => Promise.all(keys.map(k => window.caches.delete(k)))).catch(() => {})
+    );
+  }
+  if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+    tasks.push(
+      navigator.serviceWorker.getRegistrations().then(regs => Promise.all(regs.map(r => r.unregister()))).catch(() => {})
+    );
+  }
+  try { localStorage.setItem(VER_KEY, BUILD_VER); } catch (e) {}
+  if (manual) {
+    const toast = document.getElementById('toast');
+    if (toast) toast.textContent = '🧹 Cache साफ़ हो रहा है...';
+    Promise.all(tasks).finally(() => {
+      try { sessionStorage.clear(); } catch (e) {}
+      const cleanUrl = location.pathname + '?v=' + Date.now();
+      location.replace(cleanUrl);
+    });
   }
 }
+(function initAutoCacheCleanup() {
+  let prevVer = '';
+  try { prevVer = localStorage.getItem(VER_KEY) || ''; } catch (e) {}
+  // Always remove old days' localStorage keys + clear CacheStorage when build version changes
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('lmn_heard_') && k !== HEARD_KEY) {
+      localStorage.removeItem(k);
+    }
+  }
+  if (prevVer !== BUILD_VER) {
+    autoClearCaches(false);
+  }
+})();
 
 let activeLang = localStorage.getItem(LANG_KEY) || 'hi';
 let heard = new Set(JSON.parse(localStorage.getItem(HEARD_KEY) || '[]'));
@@ -1120,12 +1186,110 @@ let activeBackend = null; // 'audio' | 'speech' | null
 let playSeq = 0;
 let watchdogTimer = null;
 let fallbackTimer = null;
+let chunkResumeState = null; // remembers remaining speechSynthesis chunks on pause
+let lastAudioTime = 0;
+let lastAudioProgressAt = 0;
+let wakeLock = null;
+window.__activeUtter = null; // keep strong reference so mobile GC never kills mid-speech
+
 const audioEl = document.getElementById('audioPlayer');
 audioEl.preservesPitch = true;
 
 function clearTimers() {
   if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
   if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+}
+
+async function acquireWakeLock() {
+  if (!('wakeLock' in navigator) || wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (e) {}
+}
+function releaseWakeLock() {
+  if (wakeLock) {
+    try { wakeLock.release(); } catch (e) {}
+    wakeLock = null;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentId && !isPaused && !userStopped) {
+    acquireWakeLock();
+    // If browser paused speechSynthesis when tab was backgrounded, nudge current chunk if stuck
+    if (activeBackend === 'speech' && 'speechSynthesis' in window && !window.speechSynthesis.speaking && chunkResumeState) {
+      speakChunkQueue(chunkResumeState.item, chunkResumeState.chunks, chunkResumeState.idx, playSeq);
+    }
+  }
+});
+
+function updateMediaSession(item) {
+  if (!('mediaSession' in navigator) || !item) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: activeLang === 'en' ? (item.title_en || 'Market News') : (item.title_hi || item.title_en || 'Market News'),
+      artist: 'News Market • ' + (activeLang === 'en' ? 'Neerja (EN)' : 'Swara (HI)'),
+      album: (item.symbol || item.category || 'NSE') + ' • ' + (item.pub_display || ''),
+    });
+    navigator.mediaSession.playbackState = isPaused ? 'paused' : 'playing';
+    navigator.mediaSession.setActionHandler('play', () => { if (isPaused) togglePause(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (!isPaused) togglePause(); });
+    navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+    navigator.mediaSession.setActionHandler('nexttrack', () => playNext());
+    navigator.mediaSession.setActionHandler('stop', () => stopAudio());
+  } catch (e) {}
+}
+
+function splitSpeechChunks(text, maxLen=120) {
+  const clean = String(text || '').replace(/\\s+/g, ' ').trim();
+  if (!clean) return [];
+  // Split at sentence endings (Devanagari danda, period, exclamation, question, semicolon)
+  const sentences = clean.match(/[^।.!?;]+[।.!?;]*/g) || [clean];
+  const chunks = [];
+  for (const raw of sentences) {
+    let s = raw.trim();
+    if (!s) continue;
+    while (s.length > maxLen) {
+      let cut = -1;
+      for (const sep of [', ', ' — ', ' - ', ' ']) {
+        const idx = s.lastIndexOf(sep, maxLen);
+        if (idx >= Math.floor(maxLen * 0.45)) { cut = idx + sep.length; break; }
+      }
+      if (cut <= 0) cut = maxLen;
+      chunks.push(s.slice(0, cut).trim());
+      s = s.slice(cut).trim();
+    }
+    if (s) {
+      if (chunks.length && (chunks[chunks.length - 1].length + 1 + s.length) <= maxLen) {
+        chunks[chunks.length - 1] += ' ' + s;
+      } else {
+        chunks.push(s);
+      }
+    }
+  }
+  return chunks.filter(Boolean);
+}
+
+function pickVoice(langCode) {
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    const target = langCode === 'en' ? 'en-in' : 'hi-in';
+    const pref = voices.find(v => (v.lang || '').toLowerCase() === target && /natural|google|swara|neerja|india/i.test(v.name));
+    if (pref) return pref;
+    const exact = voices.find(v => (v.lang || '').toLowerCase() === target);
+    if (exact) return exact;
+    const prefix = langCode === 'en' ? 'en' : 'hi';
+    return voices.find(v => (v.lang || '').toLowerCase().startsWith(prefix)) || null;
+  } catch (e) { return null; }
+}
+if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+  window.speechSynthesis.onvoiceschanged = () => { try { window.speechSynthesis.getVoices(); } catch (e) {} };
+}
+
+function withCacheBust(url, extra='') {
+  if (!url) return '';
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}v=${encodeURIComponent(BUILD_VER)}${extra ? '&' + extra : ''}`;
 }
 
 function setLang(l) {
@@ -1260,6 +1424,7 @@ function cardHtml(r, idPrefix='card-') {
   const links = [];
   if (r.dhan_url) links.push(`<a class="link-btn" href="${esc(r.dhan_url)}" target="_blank" rel="noopener">Dhan</a>`);
   if (r.tv_url) links.push(`<a class="link-btn" href="${esc(r.tv_url)}" target="_blank" rel="noopener">TV</a>`);
+  if (r.symbol) links.push(`<a class="link-btn" href="https://zerodha.com/markets/stocks/NSE/${encodeURIComponent(r.symbol)}/" target="_blank" rel="noopener" title="Zerodha Markets (Tijori): Splits, Bonus, Dividends &amp; News" style="color:#fcd34d;border-color:#d97706;background:#3b2506;">Tijori</a>`);
   if (r.link) links.push(`<a class="link-btn" href="${esc(r.link)}" target="_blank" rel="noopener">पढ़ें</a>`);
   return `<div class="card cat-${r.category} ${isHeard?'heard':''} ${isPlay?'playing':''}" id="${idPrefix}${r.id}">
     <input type="checkbox" class="chk" ${isChk?'checked':''} onchange="toggleTick('${r.id}', this.checked)" title="चुनें / अनटिक करें" />
@@ -1385,12 +1550,18 @@ function stopAudio() {
   userStopped = true;
   playSeq++;
   clearTimers();
+  releaseWakeLock();
+  chunkResumeState = null;
+  window.__activeUtter = null;
   queue = []; queueIdx = -1; currentId = null; isPaused = false; activeBackend = null;
-  audioEl.onended = null; audioEl.onerror = null;
+  audioEl.onended = null; audioEl.onerror = null; audioEl.ontimeupdate = null; audioEl.onstalled = null;
   try { audioEl.pause(); audioEl.currentTime = 0; audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
     setTimeout(() => { try { window.speechSynthesis.cancel(); } catch (e) {} }, 80);
+  }
+  if ('mediaSession' in navigator) {
+    try { navigator.mediaSession.playbackState = 'none'; } catch (e) {}
   }
   document.getElementById('npStatus').textContent = '⏹ STOPPED • ' + (activeLang === 'en' ? 'ENGLISH (NEERJA)' : 'HINDI (SWARA)');
   document.getElementById('pauseBtn').textContent = '⏸ Pause';
@@ -1403,13 +1574,18 @@ function togglePause() {
       audioEl.pause();
       isPaused = true;
       clearTimers();
+      releaseWakeLock();
+      if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch (e) {}
       document.getElementById('pauseBtn').textContent = '▶ Resume';
       document.getElementById('npStatus').textContent = `⏸ PAUSED (${queueIdx+1}/${queue.length})`;
     } else {
       isPaused = false;
       userStopped = false;
       applySpeed();
+      acquireWakeLock();
+      lastAudioProgressAt = Date.now();
       audioEl.play().catch(()=>{});
+      if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'playing'; } catch (e) {}
       document.getElementById('pauseBtn').textContent = '⏸ Pause';
       const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
       document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${vLbl}`;
@@ -1422,13 +1598,25 @@ function togglePause() {
       isPaused = true;
       playSeq++;
       clearTimers();
+      releaseWakeLock();
+      window.__activeUtter = null;
       try { window.speechSynthesis.cancel(); } catch (e) {}
+      if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch (e) {}
       document.getElementById('pauseBtn').textContent = '▶ Resume';
       document.getElementById('npStatus').textContent = `⏸ PAUSED (${queueIdx+1}/${queue.length})`;
     } else {
       isPaused = false;
       userStopped = false;
-      playCurrent();
+      acquireWakeLock();
+      if (chunkResumeState && chunkResumeState.item && chunkResumeState.item.id === currentId) {
+        const mySeq = ++playSeq;
+        speakChunkQueue(chunkResumeState.item, chunkResumeState.chunks, chunkResumeState.idx, mySeq);
+        document.getElementById('pauseBtn').textContent = '⏸ Pause';
+        const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
+        document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${vLbl}`;
+      } else {
+        playCurrent();
+      }
     }
   }
 }
@@ -1532,67 +1720,117 @@ function prefetchNextAudio() {
     })
     .catch(() => {});
 }
+function speakChunkQueue(item, chunks, idx, mySeq) {
+  if (mySeq !== playSeq || isPaused || userStopped) return;
+  clearTimers();
+  if (!chunks.length || idx >= chunks.length) {
+    chunkResumeState = null;
+    window.__activeUtter = null;
+    markHeard(item.id);
+    setTimeout(() => { if (mySeq === playSeq && !isPaused && !userStopped) playNext(); }, 250);
+    return;
+  }
+  chunkResumeState = { item, chunks, idx };
+  const chunkText = chunks[idx];
+  const u = new SpeechSynthesisUtterance(chunkText);
+  const voice = pickVoice(activeLang);
+  if (voice) u.voice = voice;
+  u.lang = activeLang === 'en' ? 'en-IN' : 'hi-IN';
+  const rate = Number(document.getElementById('speedSel').value || 1.0);
+  u.rate = rate;
+  window.__activeUtter = u;
+
+  let done = false;
+  const finishChunk = (isFatal=false) => {
+    if (done || mySeq !== playSeq || isPaused || userStopped) return;
+    done = true;
+    clearTimers();
+    if (isFatal) {
+      // Skip only to next chunk on error rather than dropping the whole news item
+      setTimeout(() => speakChunkQueue(item, chunks, idx + 1, mySeq), 200);
+    } else {
+      setTimeout(() => speakChunkQueue(item, chunks, idx + 1, mySeq), 140);
+    }
+  };
+
+  u.onend = () => finishChunk(false);
+  u.onerror = (ev) => {
+    if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
+    finishChunk(true);
+  };
+  u.onboundary = () => {
+    // Progress is happening; reset safety timer for this chunk
+    if (mySeq === playSeq && !isPaused && !userStopped) {
+      if (watchdogTimer) clearTimeout(watchdogTimer);
+      const waitMs = Math.max(18000, Math.round((chunkText.length * 190) / Math.max(0.5, rate)));
+      watchdogTimer = setTimeout(() => finishChunk(false), waitMs);
+    }
+  };
+
+  // NOTE: DO NOT call speechSynthesis.pause()/resume() on Android Chrome/mobile!
+  // That hack kills/cuts off speech mid-sentence on mobile browsers.
+  // Chunking short sentences avoids Chrome's long-utterance bug cleanly.
+  const estMs = Math.max(18000, Math.round((chunkText.length * 220) / Math.max(0.5, rate)));
+  watchdogTimer = setTimeout(() => finishChunk(false), estMs);
+
+  try {
+    window.speechSynthesis.speak(u);
+  } catch (e) {
+    finishChunk(true);
+  }
+}
+
 function speakBrowserFallback(item, mySeq) {
   if (mySeq !== playSeq) return;
   clearTimers();
   activeBackend = 'speech';
-  audioEl.onended = null; audioEl.onerror = null;
-  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
+  audioEl.onended = null; audioEl.onerror = null; audioEl.ontimeupdate = null; audioEl.onstalled = null;
+  // Keep audio element intact (just pause) so mobile browser media unlock stays active
+  try { audioEl.pause(); } catch (e) {}
   if (!('speechSynthesis' in window)) {
     markHeard(item.id);
     setTimeout(() => { if (mySeq === playSeq && !isPaused) playNext(); }, 300);
     return;
   }
-  window.speechSynthesis.cancel();
+  try { window.speechSynthesis.cancel(); } catch (e) {}
   const txt = activeLang === 'en'
-    ? (item.speech_en || item.title_en)
-    : (item.speech_hi || item.title_hi || item.title_en);
-  const u = new SpeechSynthesisUtterance(txt);
-  u.lang = activeLang === 'en' ? 'en-IN' : 'hi-IN';
-  u.rate = Number(document.getElementById('speedSel').value || 1.0);
-  let finished = false;
-  const advance = () => {
-    if (finished || mySeq !== playSeq || isPaused || userStopped) return;
-    finished = true;
-    clearTimers();
-    markHeard(item.id);
-    setTimeout(() => { if (mySeq === playSeq && !isPaused && !userStopped) playNext(); }, 250);
-  };
-  u.onend = advance;
-  u.onerror = advance;
-  // Chrome speechSynthesis stall guard (skips while paused)
-  fallbackTimer = setInterval(() => {
-    if (mySeq !== playSeq) { clearTimers(); return; }
-    if (!isPaused && window.speechSynthesis.speaking) {
-      try { window.speechSynthesis.pause(); window.speechSynthesis.resume(); } catch (e) {}
+    ? (item.speech_en || `${item.title_en}. ${item.summary_en || ''}. ${item.conclusion_en || ''}`)
+    : (item.speech_hi || `${item.title_hi || item.title_en}. ${item.summary_hi || ''}. ${item.conclusion_hi || ''}`);
+  const chunks = splitSpeechChunks(txt, IS_MOBILE ? 110 : 180);
+  updateMediaSession(item);
+  // Small delay after cancel() prevents Android Chrome from swallowing the first chunk
+  setTimeout(() => {
+    if (mySeq === playSeq && !isPaused && !userStopped) {
+      speakChunkQueue(item, chunks, 0, mySeq);
     }
-  }, 10000);
-  watchdogTimer = setTimeout(advance, 60000);
-  try {
-    window.speechSynthesis.speak(u);
-  } catch (e) {
-    advance();
-  }
+  }, 120);
 }
+
 async function playCurrent() {
   const item = queue[queueIdx];
   if (!item) return;
   userStopped = false;
   const mySeq = ++playSeq;
   clearTimers();
+  chunkResumeState = null;
+  window.__activeUtter = null;
   isPaused = false;
   activeBackend = null;
-  audioEl.onended = null;
-  audioEl.onerror = null;
-  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  audioEl.onended = null; audioEl.onerror = null; audioEl.ontimeupdate = null; audioEl.onstalled = null;
+  // Only pause; DO NOT removeAttribute('src')/load() here on mobile or autoplay unlock breaks!
+  try { audioEl.pause(); } catch (e) {}
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
 
+  acquireWakeLock();
   currentId = item.id;
   const vLbl = activeLang === 'en' ? 'NEERJA (EN)' : 'SWARA (HI)';
   document.getElementById('npStatus').textContent = `▶ PLAYING ${queueIdx+1}/${queue.length} • ${item.category} • ${vLbl}`;
   document.getElementById('npText').textContent = activeLang === 'en' ? item.title_en : (item.title_hi || item.title_en);
   document.getElementById('pauseBtn').textContent = '⏸ Pause';
   updateCardStates();
+  updateMediaSession(item);
   const card = document.getElementById('card-'+item.id);
   if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
 
@@ -1616,6 +1854,7 @@ async function playCurrent() {
   if (src) {
     activeBackend = 'audio';
     let advanced = false;
+    let retried = false;
     const goNext = () => {
       if (advanced || mySeq !== playSeq || isPaused || userStopped) return;
       advanced = true;
@@ -1623,12 +1862,62 @@ async function playCurrent() {
       markHeard(item.id);
       setTimeout(() => { if (mySeq === playSeq && !isPaused && !userStopped) playNext(); }, 250);
     };
-    audioEl.src = src;
-    applySpeed();
-    audioEl.onended = goNext;
-    audioEl.onerror = () => { if (mySeq === playSeq) speakBrowserFallback(item, mySeq); };
-    watchdogTimer = setTimeout(goNext, 75000);
-    audioEl.play().catch(() => { if (mySeq === playSeq) speakBrowserFallback(item, mySeq); });
+    const startMp3 = (url) => {
+      lastAudioTime = 0;
+      lastAudioProgressAt = Date.now();
+      audioEl.src = url;
+      applySpeed();
+      audioEl.onended = goNext;
+      audioEl.ontimeupdate = () => {
+        if (audioEl.currentTime > lastAudioTime + 0.05) {
+          lastAudioTime = audioEl.currentTime;
+          lastAudioProgressAt = Date.now();
+        }
+      };
+      audioEl.onerror = () => {
+        if (mySeq !== playSeq || isPaused || userStopped) return;
+        if (!retried) {
+          retried = true;
+          setTimeout(() => {
+            if (mySeq === playSeq && !isPaused && !userStopped) {
+              startMp3(withCacheBust(src, 'r=1'));
+            }
+          }, 400);
+          return;
+        }
+        speakBrowserFallback(item, mySeq);
+      };
+      // Progress-aware stall guard: NEVER cut off audio that is still advancing!
+      clearTimers();
+      fallbackTimer = setInterval(() => {
+        if (mySeq !== playSeq) { clearTimers(); return; }
+        if (isPaused || userStopped) { lastAudioProgressAt = Date.now(); return; }
+        if (audioEl.ended) { goNext(); return; }
+        if (Date.now() - lastAudioProgressAt > 25000) {
+          if (!retried) {
+            retried = true;
+            lastAudioProgressAt = Date.now();
+            try { audioEl.play().catch(() => speakBrowserFallback(item, mySeq)); } catch (e) { speakBrowserFallback(item, mySeq); }
+          } else {
+            goNext();
+          }
+        }
+      }, 5000);
+      audioEl.play().catch(() => {
+        if (mySeq !== playSeq || isPaused || userStopped) return;
+        if (!retried) {
+          retried = true;
+          setTimeout(() => {
+            if (mySeq === playSeq && !isPaused && !userStopped) {
+              audioEl.play().catch(() => speakBrowserFallback(item, mySeq));
+            }
+          }, 350);
+        } else {
+          speakBrowserFallback(item, mySeq);
+        }
+      });
+    };
+    startMp3(withCacheBust(src));
   } else {
     speakBrowserFallback(item, mySeq);
   }
@@ -1638,8 +1927,12 @@ async function liveRefresh(autoPlay) {
   const btn = document.getElementById('refreshBtn');
   const toast = document.getElementById('toast');
   if (!isLocalServer()) {
-    toast.textContent = 'ℹ️ मोबाइल क्लाउड मोड: यह पेज हर 1 घंटे अपने आप अपडेट होता है।';
-    if (autoPlay) playMode('UNHEARD');
+    toast.textContent = '🔄 ताज़ा न्यूज़ लोड हो रही हैं (cache clear)...';
+    if ('caches' in window && window.caches && window.caches.keys) {
+      try { const ks = await window.caches.keys(); await Promise.all(ks.map(k => window.caches.delete(k))); } catch (e) {}
+    }
+    const qs = `?v=${Date.now()}${autoPlay ? '&autoplay=1' : ''}`;
+    location.replace(location.pathname + qs);
     return;
   }
   btn.disabled = true; toast.textContent = '⏳ ताज़ा न्यूज़ आ रही हैं...';
@@ -1648,7 +1941,7 @@ async function liveRefresh(autoPlay) {
     const j = await r.json();
     toast.textContent = `✅ अपडेट हो गया (${j.new_count} नई खबरें)`;
     setTimeout(() => {
-      location.href = autoPlay ? '/?autoplay=1' : '/';
+      location.href = autoPlay ? `/?autoplay=1&v=${Date.now()}` : `/?v=${Date.now()}`;
     }, 500);
   } catch (e) {
     toast.textContent = '❌ रिफ्रेश एरर — दोबारा कोशिश करें';
@@ -1667,11 +1960,17 @@ if (new URLSearchParams(location.search).get('autoplay') === '1') {
     out_html = (
         html_tpl.replace("__UPDATED_AT__", updated_dt.strftime("%d-%b-%Y %I:%M:%S %p IST"))
         .replace("__TODAY_ISO__", updated_dt.strftime("%Y-%m-%d"))
+        .replace("__BUILD_VER__", updated_dt.strftime("%Y%m%d%H%M%S"))
         .replace("__TOTAL_COUNT__", str(len(payload_rows)))
         .replace("__NEW_COUNT__", str(new_count))
         .replace("__LAST_CLOSE_TS__", str(round(last_close_ts, 2)))
         .replace("__ROWS_JSON__", json.dumps(payload_rows, ensure_ascii=False))
     )
+    try:
+        from csv_export_widget import inject_csv_export
+        out_html = inject_csv_export(out_html, "News_Market")
+    except ImportError:
+        pass
     with open(DASHBOARD_HTML, "w", encoding="utf-8") as f:
         f.write(out_html)
 

@@ -59,11 +59,35 @@ class NewsHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
                 return
             mime = mimetypes.guess_type(fpath)[0] or "audio/mpeg"
+            file_size = os.path.getsize(fpath)
+            range_hdr = self.headers.get("Range")
+            if range_hdr and range_hdr.startswith("bytes="):
+                spec = range_hdr[6:].split(",")[0].strip()
+                parts = spec.split("-", 1)
+                start = int(parts[0]) if parts[0] else 0
+                end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
+                start = max(0, min(start, file_size - 1))
+                end = max(start, min(end, file_size - 1))
+                length = end - start + 1
+                with open(fpath, "rb") as f:
+                    f.seek(start)
+                    chunk = f.read(length)
+                self.send_response(206)
+                self.send_header("Content-Type", mime)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
             with open(fpath, "rb") as f:
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", mime)
+            self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(data)
             return
